@@ -17,6 +17,9 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   const from = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
   const dirty = () => { boxes = null; };
   for (const e of ['furniture:add', 'furniture:move', 'furniture:remove', 'module']) bus.on(e, dirty);
+  bus.on('module', () => {                                            // moving to a new station can remove the floor under you
+    if (!L.zoneAt(state, me.x, me.z)) Object.assign(me, {x: L.SPAWN.x, z: L.SPAWN.z, yaw: L.SPAWN.yaw, pitch: 0, vx: 0, vz: 0});
+  });
 
   const say = (r) => { if (r && !r.ok && r.reason) { ui.toast(r.reason, 'warn'); audio.play('deny'); } return r; };
   const free = () => !me.frozen && !ui.blocking() && me.mode !== 'counter';

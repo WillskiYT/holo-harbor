@@ -133,6 +133,8 @@ Ships      forecast() -> [{day, shipId, name, crowd, wants}]   today's and the n
 Contracts  contracts() -> [{id, title, needs, dueDay, reward}]   acceptContract(id)   fillContract(id)
 Prestige   canRelocate() -> {ok, reason, bonus}   relocate()     move to a busier station: keep cards, slabs and crew, gain a lasting bonus
 Goals      goals() -> [{id, title, progress, target, reward, done}]  claimGoal(id)
+Quotes and info: unitCost cardHistory cardBuyChance moduleQuote gradeQuote spare xpNeed topRank unlocksAt billsInfo crewList eventList clockInfo
+runtime.player = {x, z} is set by main.js each frame. state.xp counts within the current rank. Crew expose `status` and `idle`.
 Cheat-free helpers: nav.path(from, to), nav.blocked(x, z, r), reachable()
 ```
 

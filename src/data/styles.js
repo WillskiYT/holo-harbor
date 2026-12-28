@@ -25,7 +25,7 @@ floor('terrazzo',  'Moon terrazzo',    90000,  12, ['#eee6dc', '#d6cabb', '#ff9a
 floor('hextile',   'Hex tile',         125000, 16, ['#4d7f95', '#417187', '#2f5669'], 'hex', 2);
 floor('sunburst',  'Sunburst parquet', 185000, 21, ['#e0a04c', '#cc8638', '#a3662a'], 'fan', 3);
 floor('nightdeck', 'Night deck',       260000, 26, ['#24405c', '#1e3650', '#ffc845'], 'inlay', 4);
-floor('coral',     'Coral lacquer',    380000, 31, ['#ec7f6d', '#e06c5c', '#ffd8c2'], 'wave', 5);
+floor('coral',     'Coral lacquer',    380000, 30, ['#ec7f6d', '#e06c5c', '#ffd8c2'], 'wave', 5);
 
 trim('tangerine',  'Tangerine',        0,       1, ['#ff7a3d', '#ffa677']);
 trim('mint',       'Mint',             12000,   2, ['#58d6b0', '#96e8cf']);

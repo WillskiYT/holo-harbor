@@ -102,6 +102,7 @@ function startGame(state, slot, renderer) {
     if (over) return;
     const paused = opening.active || duel.active || ui.paused?.();     // menus and close-ups stop the shop clock
     if (!paused) {
+      sim.runtime.player = {x: player.me.x, z: player.me.z};           // so furniture can't trap you
       sim.tick(dt);
       state.playSeconds += dt;
       if ((sinceSave += dt) > AUTOSAVE_SECONDS) { sinceSave = 0; save(AUTOSAVE); }
