@@ -157,6 +157,8 @@ world.productIcon(id, size) / world.furnitureIcon(id, size) -> canvas    rendere
 While a stock carton is held, slots labelled for that product glow and empty labelled slots show a faint product outline.
 Lamps and signs are emissive with glow quads, never real lights, so placing one does not recompile shaders.
 
+Notes from 004: `look.colors` is [outfit, skin, pants, accent]. A card slot's `y` is the card's bottom edge. `cardAtlas.uv` is read once per cardslot event, so atlas pages must stay stable. `setQuality` never changes pixel ratio. The renderer uses NoToneMapping and sRGB output, and `world.resize` runs after `setSize`. `pick` returns a customer only when they are dusty, have an offer or want a duel.
+
 Budget: at most 150 draw calls and 400k triangles in a fully built shop with 25 people. Repeated stock uses `InstancedMesh`. Rebuild only what an event names.
 
 ## Interface: `src/ui/index.js` (005)
