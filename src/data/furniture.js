@@ -49,11 +49,11 @@ add('case_vault', 'Slab Vault', 'cards', [1.1, 1.9, 0.6], 140000, 16, {appeal: 5
 add('showcase', 'Trophy Pedestal', 'cards', [0.6, 1.35, 0.6], 30000, 5, {appeal: 4, notForSale: true, cardSlots: [{x: 0, y: 1.08, z: 0, tilt: 0.15, face: 1}]});
 
 // Play, tools and machines
-add('play_small', 'Duel Table', 'play', [1.0, 0.75, 1.0], 24000, 3, {seats: [{x: 0, z: 0.85, face: 2}, {x: 0, z: -0.85, face: 0}], use: {x: 0, z: 0.85}, clear: 0.45});
+add('play_small', 'Duel Table', 'play', [1.0, 0.75, 1.0], 24000, 2, {seats: [{x: 0, z: 0.85, face: 2}, {x: 0, z: -0.85, face: 0}], use: {x: 0, z: 0.85}, clear: 0.45});
 add('play_big', 'League Table', 'play', [2.0, 0.75, 1.0], 52000, 12, {seats: [{x: -0.5, z: 0.85, face: 2}, {x: -0.5, z: -0.85, face: 0}, {x: 0.5, z: 0.85, face: 2}, {x: 0.5, z: -0.85, face: 0}], use: {x: 0, z: 0.85}, clear: 0.45});
 add('bench', 'Sorting Bench', 'machine', [1.5, 1.0, 0.7], 36000, 6, {});
 add('packbot', 'Rip-O-Matic', 'machine', [0.9, 1.5, 0.7], 160000, 14, {hopper: 64, secondsPerPack: 6});
-add('purifier', 'Dust Purifier', 'machine', [0.45, 1.3, 0.45], 48000, 8, {radius: 4});
+add('purifier', 'Dust Purifier', 'machine', [0.45, 1.3, 0.45], 30000, 5, {radius: 4});
 add('recycler', 'Recycler', 'machine', [0.5, 0.9, 0.5], 6000, 1, {});
 
 // Decor: raises shop appeal
@@ -67,7 +67,7 @@ add('poster_abyss', 'Quiet Abyss Poster', 'decor', [0.8, 1.1, 0.04], 14000, 18, 
 add('poster_fall', 'Starfall Poster', 'decor', [0.8, 1.1, 0.04], 22000, 28, {mount: 'wall', y: 1.1, appeal: 3, set: 'fall'});
 add('sign_neon', 'Glow Sign', 'decor', [1.4, 0.5, 0.08], 26000, 8, {mount: 'wall', y: 1.9, appeal: 3, light: '#58d6b0'});
 add('tank_jelly', 'Star Jelly Tank', 'decor', [1.2, 1.4, 0.5], 65000, 13, {appeal: 6, light: '#7fd4ff'});
-add('statue_drift', 'Driftling Statue', 'decor', [0.9, 1.9, 0.9], 180000, 20, {appeal: 10});
+add('statue_drift', 'Specimen Statue', 'decor', [0.9, 1.9, 0.9], 180000, 20, {appeal: 10});
 add('arcade_pod', 'Retro Arcade Pod', 'decor', [0.75, 1.7, 0.8], 90000, 17, {appeal: 7, light: '#ff7a3d'});
 
 export const FURNITURE = F;

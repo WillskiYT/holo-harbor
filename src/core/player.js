@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as L from './layout.js';
 import {fmt} from './money.js';
+import {createRegister} from './register.js';
 import {FURN} from '../data/furniture.js';
 import {PRODUCT} from '../data/products.js';
 
@@ -15,6 +16,8 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   const me = {x: L.SPAWN.x, z: L.SPAWN.z, yaw: L.SPAWN.yaw, pitch: 0, vx: 0, vz: 0, bob: 0, mode: 'walk', hand: null, frozen: false};
   let boxes = null, context = null, hit = null, placing = null, counterUid = null, camBlend = 1, repeat = null, charge = null, drag = null, stepAt = 0;
   const from = {p: new THREE.Vector3(), q: new THREE.Quaternion()};
+  const register = createRegister({sim, audio, toast: (t, tone) => ui.toast(t, tone)});
+  let station = null;
   const dirty = () => { boxes = null; };
   for (const e of ['furniture:add', 'furniture:move', 'furniture:remove', 'module']) bus.on(e, dirty);
   bus.on('module', () => {                                            // moving to a new station can remove the floor under you
@@ -22,7 +25,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   });
 
   const say = (r) => { if (r && !r.ok && r.reason) { ui.toast(r.reason, 'warn'); audio.play('deny'); } return r; };
-  const free = () => !me.frozen && !ui.blocking() && me.mode !== 'counter';
+  const free = () => !me.frozen && !ui.blocking() && me.mode !== 'counter' && me.mode !== 'station';
   const locked = () => document.pointerLockElement === canvas;
   const lock = () => {
     // Refused in some embedded frames; dragging still looks around there.
@@ -110,14 +113,14 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (me.hand) return ui.toast('Put down what you are holding first', 'warn');
     if (!say(sim.manCounter(uid, 'player')).ok) return;
     from.p.copy(cam.position); from.q.copy(cam.quaternion);
-    counterUid = uid; me.mode = 'counter'; camBlend = 0;
+    counterUid = uid; me.mode = 'counter'; camBlend = 0; register.open(uid);
     down.clear(); unlock();
     ui.openCounter(uid);
     ui.prompt(null);
   }
   function leaveCounter() {
     if (me.mode !== 'counter') return;
-    sim.manCounter(counterUid, null);
+    sim.manCounter(counterUid, null); register.close();
     const f = furnOf(counterUid);
     if (f) {
       const p = L.localToWorld(f, 0, -0.78), q = L.pushOut(solids(), p.x, p.z, RADIUS);
@@ -131,13 +134,38 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     mouse.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
     ray.setFromCamera(mouse, cam);
     const h = world.pick(ray, 6);
-    if (h?.kind === 'checkoutItem') sim.scan(counterUid, h.slot);
+    if (h?.kind === 'checkoutItem') register.press(`item:${h.slot}`);
+    else if (h?.kind === 'counterPart') register.press(h.part);
   }
-  function scanNext() {
-    const c = sim.runtime.counters[counterUid];
-    const i = c?.phase === 'scan' ? c.items.findIndex((it) => !it.scanned) : -1;
-    if (i >= 0) sim.scan(counterUid, i);
+
+  // Stations: walk up, lean in, use the thing itself ------------------------------------------------
+  function enterStation(id) {
+    if (me.hand) return ui.toast('Put down what you are holding first', 'warn');
+    from.p.copy(cam.position); from.q.copy(cam.quaternion);
+    station = id; me.mode = 'station'; camBlend = 0;
+    down.clear(); unlock(); ui.prompt(null); world.highlight(null); audio.play('lift');
+    ui.openStation(id);
   }
+  function leaveStation() {
+    if (me.mode !== 'station') return;
+    station = null; me.mode = 'walk'; camBlend = 1;
+    ui.close(); lock();
+  }
+
+  // The price tag is the price menu: look at stock, roll the wheel.
+  function onWheel(e) {
+    if (!free() || me.mode !== 'walk' || !hit || held() || !e.deltaY) return;
+    const f = furnOf(hit.uid), up = e.deltaY < 0 ? 1 : -1;
+    const step = (v) => (e.shiftKey ? 100 : v < 500 ? 5 : v < 2000 ? 25 : v < 10000 ? 100 : 500);
+    const bump = (v) => { const s = step(v); return Math.max(s, (up > 0 ? Math.floor(v / s) + 1 : Math.ceil(v / s) - 1) * s); };
+    if (hit.kind === 'slot' && f?.slots[hit.slot]?.product) {
+      const id = f.slots[hit.slot].product;
+      if (say(sim.setPrice(id, bump(state.prices[id] || sim.marketPrice(id)))).ok) audio.play('tick');
+    } else if (hit.kind === 'cardSlot' && f?.cards[hit.slot] && !FURN[f.type].notForSale) {
+      if (say(sim.setCardPrice(f.uid, hit.slot, bump(f.cards[hit.slot].price))).ok) audio.play('tick');
+    }
+  }
+  const chanceText = (p) => `${Math.round(p * 100)}% would pay this`;
 
   // What can I do with this? -----------------------------------------------------------------------
   const K = (key, label, run, hold = false) => ({key, label, run, hold});
@@ -204,17 +232,17 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
           title: label ? PRODUCT[label].name : FURN[f.type].name, detail: label ? 'Sold out' : 'Empty shelf',
           keys: [...(label ? [K('RMB', 'Clear label', () => say(sim.clearSlot(f.uid, h.slot)))] : []), ...furnitureKeys(f)],
         };
-        const keys = [K('E', 'Set price', () => ui.openPrice({product: info.p.id}))];
+        const id = info.p.id, keys = [K('Wheel', 'Change price', () => {}), K('E', 'Market price', () => { if (say(sim.setPrice(id, sim.tidyPrice(id, 0))).ok) audio.play('tick'); }), K('C', 'Market +10%', () => { if (say(sim.setPrice(id, sim.tidyPrice(id, 10))).ok) audio.play('tick'); })];
         if (isPack(info.p.id)) keys.push(K('F', 'Rip a pack', () => actions.rip({furn: f.uid, slot: h.slot})));
-        return {title: info.p.name, detail: `${info.s.qty} of ${info.cap}`, price: priceLine(info.p.id), keys: [...keys, ...furnitureKeys(f)]};
+        return {title: info.p.name, detail: `${info.s.qty} of ${info.cap}, ${chanceText(sim.buyChance(id, state.prices[id] || sim.marketPrice(id)))}`, price: priceLine(id), keys: [...keys, ...furnitureKeys(f)]};
       }
       case 'cardSlot': {
         if (!f || c) return null;
         const card = f.cards[h.slot], keep = FURN[f.type].notForSale;
         if (!card) return {title: FURN[f.type].name, detail: 'Empty card spot', keys: [K('E', keep ? 'Show off a card' : 'Put a card up', () => showCard(f, h.slot)), ...furnitureKeys(f)]};
         const keys = [K('RMB', 'Take back', () => { if (say(sim.takeCard(f.uid, h.slot)).ok) audio.play('card'); })];
-        if (!keep) keys.unshift(K('E', 'Set price', () => ui.openPrice({furn: f.uid, slot: h.slot})));
-        return {title: actions.cardName(card), detail: keep ? 'Not for sale' : `Worth ${fmt(sim.cardValue(card))}`, price: keep ? null : `Your price ${fmt(card.price)}`, keys: [...keys, ...furnitureKeys(f)]};
+        if (!keep) keys.unshift(K('Wheel', 'Change price', () => {}), K('E', 'Market value', () => { if (say(sim.setCardPrice(f.uid, h.slot, sim.tidyCardPrice(card, 0))).ok) audio.play('tick'); }), K('C', 'Value +10%', () => { if (say(sim.setCardPrice(f.uid, h.slot, sim.tidyCardPrice(card, 10))).ok) audio.play('tick'); }));
+        return {title: actions.cardName(card), detail: keep ? 'Not for sale' : `Worth ${fmt(sim.cardValue(card))}, ${chanceText(sim.cardBuyChance(card, card.price))}`, price: keep ? null : `Your price ${fmt(card.price)}`, keys: [...keys, ...furnitureKeys(f)]};
       }
       case 'rackSlot': {
         if (!f) return null;
@@ -240,6 +268,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
         return p.dusty > 0.3 ? {title: 'Dusty visitor', detail: 'Use the dust vac', keys: [K('V', 'Dust vac', toggleVac)]} : null;
       }
       case 'crew': return {title: actions.crewName(h.uid), keys: [K('E', 'Give a job', () => ui.openTablet('crew'))]};
+      case 'fixture': return c ? null : {title: L.FIXTURE[h.id].name, keys: [K('E', 'Use', () => enterStation(h.id))]};
       case 'dust': return {title: 'Moondust', keys: [K('V', 'Get the dust vac', toggleVac)]};
       default: return null;
     }
@@ -251,7 +280,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     const r = say(sim.showCard(f.uid, slot, ref, sim.cardValue(ref)));
     if (!r.ok) return resume();
     audio.play('card');
-    if (FURN[f.type].notForSale) resume(); else ui.openPrice({furn: f.uid, slot});
+    resume();
   }
   const resume = () => { if (!ui.blocking() && me.mode !== 'counter') lock(); };
 
@@ -264,15 +293,19 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     repeat = k.hold && more !== false ? {key, at: REPEAT_FIRST, count: 1} : null;
     return true;
   }
-  const NAMES = {KeyE: 'E', KeyF: 'F', KeyG: 'G', KeyX: 'X', KeyV: 'V'};
+  const NAMES = {KeyE: 'E', KeyF: 'F', KeyG: 'G', KeyX: 'X', KeyV: 'V', KeyC: 'C'};
 
   function onKey(e) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || me.frozen) return;
     if (me.mode === 'counter') {
       if (e.code === 'KeyE' || e.code === 'Escape') { e.preventDefault(); leaveCounter(); }
-      else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) scanNext(); }
+      else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) register.next(); }
+      else if (/^(Digit|Numpad)\d$/.test(e.code)) register.press(`key:${e.code.slice(-1)}`);
+      else if (e.code === 'Backspace') { e.preventDefault(); register.press('key:back'); }
+      else if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); register.next(); }
       return;
     }
+    if (me.mode === 'station') { if (e.code === 'Escape') { e.preventDefault(); leaveStation(); } return; }
     if (ui.blocking()) return;                                       // panels handle their own keys
     if (['Tab', 'Space', 'AltLeft', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
@@ -329,10 +362,10 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     [window, 'keydown', onKey], [window, 'keyup', (e) => { down.delete(e.code); if (charge && NAMES[e.code] === charge.key) charge = null; if (repeat && NAMES[e.code] === repeat.key) repeat = null; }],
     [window, 'blur', () => { down.clear(); repeat = null; drag = null; }],
     [canvas, 'mousedown', onMouseDown], [window, 'mouseup', onMouseUp], [window, 'mousemove', onMouseMove],
-    [canvas, 'contextmenu', (e) => e.preventDefault()],
+    [canvas, 'wheel', onWheel, {passive: true}], [canvas, 'contextmenu', (e) => e.preventDefault()],
     [document, 'pointerlockchange', onLockChange], [document, 'pointerlockerror', () => { me.noLock = true; }],
   ];
-  for (const [t, n, f] of listeners) t.addEventListener(n, f);
+  for (const [t, n, f, o] of listeners) t.addEventListener(n, f, o);
 
   // Frame ------------------------------------------------------------------------------------------
   function moveStep(dt) {
@@ -362,9 +395,10 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
 
   function update(dt) {
     if (me.frozen) return;
-    if (me.mode === 'counter') {
-      const v = world.counterView(counterUid);
-      if (!v) { leaveCounter(); return; }
+    if (me.mode === 'counter' || me.mode === 'station') {
+      const atCounter = me.mode === 'counter', v = atCounter ? world.counterView(counterUid) : world.fixtureView?.(station);
+      if (!v) { if (atCounter) leaveCounter(); else leaveStation(); return; }
+      if (atCounter) { register.sync(); world.setRegister?.(register.view()); }
       camBlend = Math.min(1, camBlend + dt * 3.2);
       const e = camBlend * camBlend * (3 - 2 * camBlend), m = new THREE.Matrix4().lookAt(v.position, v.target, cam.up);
       cam.position.lerpVectors(from.p, v.position, e);
@@ -413,7 +447,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
   }
 
   return {
-    me, update, lock, unlock, resume, leaveCounter, startPlacing, drop,
+    me, update, lock, unlock, resume, leaveCounter, enterStation, leaveStation, register, startPlacing, drop,
     get counter() { return counterUid; },
     freeze(v) { me.frozen = v; down.clear(); repeat = null; if (v) { unlock(); ui.prompt(null); ui.held(null); world.highlight(null); } },
     dispose() { for (const [t, n, f] of listeners) t.removeEventListener(n, f); },

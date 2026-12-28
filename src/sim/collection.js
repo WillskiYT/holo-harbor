@@ -174,6 +174,7 @@ export function installCollection(S) {
       if (n < 1) return no('The hopper is full');
       const q = f.extra.queue.find((o) => o.product === c.product);
       if (q) q.qty += n; else f.extra.queue.push({product: c.product, qty: n});
+      f.extra.feed = c.product;                                          // what crew should keep putting in
       usePack(c, n);
       return yes({loaded: n});
     },

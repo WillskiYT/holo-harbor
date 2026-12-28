@@ -1,4 +1,4 @@
-// Icons drawn for Holo Harbor on a 24-unit grid: round 2-unit strokes over a soft block (class "b").
+// Icons drawn for Holo Harbor on a 24-unit grid: thin line drawings. The filled shape (class "b") is for small solid uses.
 const both = (d) => `<path class="b" d="${d}"/><path d="${d}"/>`;
 const rect = (x, y, w, h, r) => { const a = `x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"`; return `<rect class="b" ${a}/><rect ${a}/>`; };
 const disc = (x, y, r) => `<circle class="b" cx="${x}" cy="${y}" r="${r}"/><circle cx="${x}" cy="${y}" r="${r}"/>`;
@@ -8,7 +8,7 @@ const I = {
   prices: both('M13 4h5.500A1.500 1.500 0 0 1 20 5.500V11l-8 8.600a1.500 1.500 0 0 1-2.200 0L4.400 14.200a1.500 1.500 0 0 1 0-2.200z') + '<circle cx="16" cy="8" r="1.300"/>',
   licences: rect(3, 6, 18, 13, 3) + '<circle cx="8.500" cy="12" r="2.200"/><path d="M13.500 10.500H18M13.500 14.500h3M7 6V3.500h10V6"/>',
   shop: rect(3, 11, 9, 9, 2.5) + '<rect x="12" y="11" width="9" height="9" rx="2.500"/><path d="M12 11V6.500A2.500 2.500 0 0 1 14.500 4h1M18.500 4h.500A2 2 0 0 1 21 6v.500M21 9v2M6 15.500h3"/>',
-  crew: disc(12, 10, 7) + '<path d="M8 10.500c0-2.500 1.600-3.700 4-3.700s4 1.200 4 3.700c0 1.200-1 1.700-4 1.700s-4-.500-4-1.700zM5.500 21c.600-2 2-3 4-3.300M18.500 21c-.600-2-2-3-4-3.300"/>',
+  crew: disc(12, 8, 4) + '<path d="M4.500 20.500c.600-4.500 3.300-6.500 7.500-6.500s6.900 2 7.500 6.500"/>',
   events: '<ellipse class="b" cx="12" cy="13" rx="9" ry="3.500"/><ellipse cx="12" cy="13" rx="9" ry="3.500"/><path d="M12 16.500V21M8.500 21h7M8.500 6.500L12 3l3.500 3.500L12 9.500z"/>',
   contracts: both('M15 21H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11z') + '<path d="M15 21v-3a1 1 0 0 1 1-1h3M9 4V2.500h6V4M8.500 9.500h7M8.500 13h4"/>',
   grading: rect(5, 2.5, 14, 19, 3) + '<rect x="8" y="9" width="8" height="9.500" rx="1.500"/><path d="M8.500 5.800H11M14 5.800h1.500"/>',
@@ -41,15 +41,16 @@ const I = {
   tap: rect(3, 9, 12, 12, 3) + '<path d="M7 16.500h4M13.500 3.500a7 7 0 0 1 7 7M13.500 7a3.500 3.500 0 0 1 3.500 3.500"/>',
   chips: '<ellipse class="b" cx="12" cy="7" rx="7.500" ry="3.500"/><ellipse cx="12" cy="7" rx="7.500" ry="3.500"/><path d="M4.500 7v5c0 2 3.300 3.500 7.500 3.500s7.500-1.500 7.500-3.500V7M4.500 12v5c0 2 3.300 3.500 7.500 3.500s7.500-1.500 7.500-3.500v-5"/>',
   book: both('M19 17V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v14.500A2.500 2.500 0 0 0 7.500 22H19') + '<path d="M19 17H7.500A2.500 2.500 0 0 0 5 19.500M9 7.500h6"/>',
-  door: both('M6 21V9a6 6 0 0 1 12 0v12z') + '<path d="M3.500 21h17M12 3v18M9.500 13.500v1.500M14.500 13.500v1.500"/>',
+  door: rect(6, 3, 12, 18, 0) + '<path d="M3.500 21h17M14.500 11.500v1.500"/>',
   bolt: both('M13 3L5 13.500h6L10 21l9-11h-6z'),
   swap: '<path d="M4 8.500h14M14 4.500l4 4-4 4M20 15.500H6M10 11.500l-4 4 4 4"/>',
-  bot: rect(4, 7, 16, 13, 4) + '<path d="M12 7V3.500M8.500 12.500v1M15.500 12.500v1M9.500 16.800h5"/>',
+  bot: rect(4, 3, 16, 18, 1) + '<path d="M7 7h10v5H7zM7 16h3M14 16h3"/>',
   bell: both('M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15z') + '<path d="M10 21h4M12 5V3"/>',
   loupe: disc(10, 10, 6.5) + '<path d="M14.800 14.800L20.500 20.500M7.500 10a2.500 2.500 0 0 1 2.500-2.500"/>',
   fuse: '<path class="b" d="M8 13h8l-1 7H9z"/><path d="M4 4l5 6M12 3v7M20 4l-5 6M8 13h8M9 13v5a3 3 0 0 0 6 0v-5"/>',
   duel: '<path class="b" d="M4 4h6v9H4zM14 11h6v9h-6z"/><path d="M4 4h6v9H4zM14 11h6v9h-6zM14 4.500l4 0M16.500 2.500l2 2-2 2M10 19.500H6M7.500 17.500l-2 2 2 2"/>',
   mouseL: '<path class="s" d="M12 3v7H6V9a6 6 0 0 1 6-6z"/><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/>',
+  wheel: '<rect x="6" y="3" width="12" height="18" rx="6"/><path class="s" d="M10.500 6h3v6h-3z"/><path d="M20.500 8.500V5m-1.500 1.500L20.500 5 22 6.500M20.500 15.500V19m-1.500-1.500l1.500 1.500 1.500-1.500"/>',
   mouseR: '<path class="s" d="M12 3v7h6V9a6 6 0 0 0-6-6z"/><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/>',
 };
 // Element marks: one bold silhouette each, so an element can be told apart without its colour.

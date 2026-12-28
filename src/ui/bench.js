@@ -100,8 +100,8 @@ export function createBot(env) {
     const boxes = state.cartons.filter((c) => c.kind === 'stock' && c.qty > 0 && !c.by && c.where !== 'rack' && PRODUCT[c.product]?.cat === 'pack');
     const byKind = [...new Set(boxes.map((c) => c.product))].map((p) => ({p, list: boxes.filter((c) => c.product === p)}));
     return env.panel('46rem', env.head(t.name, 'bot', 'bot'), h('div.stack', null,
-      h('div.box.stack.tight', null, h('div.row', null, h('b.grow', null, load ? `Ripping ${PRODUCT[queue[0].product].name}` : 'Hopper is empty'), h('span', null, `${load} of ${t.hopper} packs`)), meter(load / t.hopper, 'var(--tang)'),
-        load > 0 && meter(run / t.secondsPerPack, 'var(--sun)'), h('span.sm.mut', null, load ? `Done in about ${secs > 90 ? `${Math.ceil(secs / 60)} min` : `${Math.ceil(secs)} s`} while the shop runs` : 'It opens packs while you do something else. Your odds stay the same.')),
+      h('div.box.stack.tight', null, h('div.row', null, h('b.grow', null, load ? `Ripping ${PRODUCT[queue[0].product].name}` : 'Hopper is empty'), h('span', null, `${load} of ${t.hopper} packs`)), meter(load / t.hopper, 'var(--amber)'),
+        load > 0 && meter(run / t.secondsPerPack, 'var(--amber)'), h('span.sm.mut', null, load ? `Done in about ${secs > 90 ? `${Math.ceil(secs / 60)} min` : `${Math.ceil(secs)} s`} while the shop runs` : 'It opens packs while you do something else. Your odds stay the same.')),
       h('div.stack.tight', null, h('h3', null, 'Load packs'), byKind.length ? byKind.map(({p, list}) => h('div.row', {key: p}, env.porthole(p), h('span.grow', null, h('b', null, PRODUCT[p].name), h('small', null, `${list.reduce((n, c) => n + c.qty, 0)} packs in ${plural(list.length, 'carton')}`)),
         btn('Load', () => { let r = null, n = 0; for (const c of list) { const x = sim.loadBot(uid, c.uid); if (!x.ok) { r ||= x; break; } n += x.loaded; r = x; } env.run(n ? {ok: true} : r, {sound: 'load', text: `${plural(n, 'pack')} loaded`}); }, {cls: 'small', disabled: load >= t.hopper, snd: 'none'})))
         : h('p.sm.mut', null, 'Bring a carton of boosters inside, off the rack, and it shows up here.')),

@@ -1,6 +1,6 @@
 # Holo Harbor: build contract
 
-An original first-person card shop simulator. You run a card shop docked to a space station and sell Driftlings, a creature card game that exists only here.
+An original first-person card shop simulator. You run a card shop docked to a space station and sell Far Survey, a creature card game that exists only here.
 
 ## Originality
 
@@ -77,7 +77,7 @@ class PackOpening {constructor({renderer, bus, settings})
   update(dt); render(); resize(w, h); handle(event); active }
 ```
 
-Opening is the signature moment: hold and drag to tear, cards fan out, flip one at a time or skip, builds anticipation before a big card, foil responds to pointer movement. `settings.fastRip` shortens everything. It renders its own scene over the paused shop.
+Opening is the signature moment: hold and drag to tear, cards fan out, flip one at a time or skip, builds anticipation before a big card, foil responds to pointer movement. `settings.fastRip` shortens everything. **It happens where the player is standing.** No cut to another place, no separate table: the pack comes up in the player's hands with the live shop still visible and running behind it, slightly out of focus and dimmed at most. `PackOpening.overlay = true` tells main.js to draw the world first and then call `render()` on top with a cleared depth buffer, so `render()` must not clear colour, must leave the background empty and must restore any renderer state it changes. Any blur or dimming has to be cheap. Skip and next stay one key press.
 
 ## Simulation: `src/sim/index.js` (003, no DOM, no three.js)
 
@@ -174,6 +174,35 @@ actions = {save(slot), quit(), startDuel(customerId | 'tournament'), practiceDue
 ```
 
 Tablet tabs: Orders, Furniture, Prices, Licences, Shop (modules and styles), Crew, Events (tables, tournaments, ship forecast), Contracts, Grading, Market, Goals, Bills.
+
+## Things instead of menus (001 owns the input, 004 the objects, 005 what is written on them)
+
+The player works with objects, not floating windows. All designs are our own. Only the title, the pause menu with settings, and short prompts stay as overlays.
+
+| Job | Object | How |
+|---|---|---|
+| Prices | Tag on the shelf or beside the card | Mouse wheel while looking at it; the tag changes live |
+| Checkout | Till on the counter: items, scanner, chip drawer, card reader with keys and a small screen | Click the real parts. No side panel |
+| Orders, furniture, licences, shop, market, bills, price rules | Station console on the inner front wall | Lean in; the screen is the interface |
+| Goals, contracts, events, ship forecast, crew | Notice board on the inner front wall | Lean in; pinned papers and photo cards |
+| Grading | Drop box outside the entrance | Lean in; loupe and form |
+| Binder | Ring binder held in both hands | Pages turn; click a pocket |
+| Everything on the move | Handheld (Tab) | Held in one hand. Opens on what is running low; its other pages are the console and notice board pages (orders, furniture, licences, shop, crew, bills, market, prices), so nobody has to walk to a wall. The wall stations stay as the big-screen version |
+| Offers | The customer lays cards or money on the nearest surface or holds them out | Small prompt with accept, counter by wheel, refuse |
+| Day report | Printed receipt held in the hand | Scroll it |
+
+```
+004  world.pick kinds: 'fixture' {id}   'counterPart' {uid, part}   part: 'key:0'..'key:9' 'key:back' 'key:ok' 'chip:VALUE' 'tray' 'tray:VALUE' 'hand'
+     world.fixtureView(id) -> {position, target}   camera pose; places come from FIXTURES in core/layout.js, which must be solid wall
+     world.setRegister(view)   every frame at the counter; view = register.view() from core/register.js; shows screen text, chips laid out, hint glow
+     world.prop('binder'|'scanner'|'receipt' | null)   raises or lowers the held object
+     world.screenQuad(name) -> [4 x {x, y}] | null   screen-space corners, clockwise from top left, in CSS pixels
+                                 name: 'console' 'board' 'gradebox' 'scanner' 'binder' 'receipt'
+005  ui.openStation(id)   shows that station's content fitted onto world.screenQuad(id) with a CSS matrix3d transform, so it sits on the object
+     The same fitting is used for scanner, binder and receipt. Text must stay sharp and readable at 1280x720.
+     When a quad is null, fall back to a centred panel so nothing is ever unreachable.
+     ui.openCounter(uid) becomes a one-line hint, not a panel.
+```
 
 ## Audio: `src/audio/index.js` (005)
 

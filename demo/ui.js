@@ -14,6 +14,7 @@ import * as L from '../src/core/layout.js';
 import {createSim} from '../src/sim/index.js';
 import {createUI} from '../src/ui/index.js';
 import {createAudio} from '../src/audio/index.js';
+import {createDuelScreen} from '../src/duel/screen.js';
 
 const q = new URLSearchParams(location.search), scene = q.get('scene') || 'new', root = document.getElementById('ui');
 let art = {};
@@ -36,7 +37,27 @@ function drawCard(key, {w = 220, grade = null} = {}) {
   });
 }
 const box = (id, s, kind) => cached(`${kind}:${id}`, s, s, (g) => { g.fillStyle = `hsl(${hue(id)} 62% 60%)`; g.beginPath(); g.roundRect(s * 0.22, s * 0.16, s * 0.56, s * 0.68, s * 0.08); g.fill(); g.fillStyle = '#0d1b2a55'; g.fillRect(s * 0.22, s * 0.6, s * 0.56, s * 0.1); });
-let world = {camera: {position: {x: 0, z: 3.2}}, productIcon: (id, s) => box(id, s, 'p'), furnitureIcon: (id, s) => box(id, s, 'f')}, renderWorld = null;
+const eye = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 60); eye.position.set(1.2, 1.62, -0.6); eye.lookAt(3.4, 1.1, -7); eye.updateMatrixWorld();
+let world = {camera: eye, productIcon: (id, s) => box(id, s, 'p'), furnitureIcon: (id, s) => box(id, s, 'f')}, renderWorld = null;
+// Stands in for the objects in the shop: ?quads=flat, tilt (seen from the side), small (too far away to read) or none.
+const SHAPES = {console: [0.5, 0.48, 1.62, 0.84], board: [0.5, 0.5, 1.46, 0.9], gradebox: [0.5, 0.5, 1.25, 0.86], scanner: [0.77, 0.62, 0.74, 0.66], binder: [0.5, 0.52, 1.62, 0.92], receipt: [0.5, 0.52, 0.6, 0.92]};
+const HELD = ['scanner', 'binder', 'receipt'], TILT = {console: [0, 0.03, -0.01, -0.02], board: [0.035, -0.01, 0.01, 0.025], gradebox: [0.02, 0, 0.02, -0.01], scanner: [0.03, -0.02, 0.05, -0.01], binder: [0.03, 0.02, -0.02, -0.02], receipt: [0.02, 0, -0.02, 0.015]};
+function mockObjects(mode) {
+  let up = null, since = 0; const stage = document.getElementById('stage'), g = stage.getContext('2d');
+  world.prop = (name) => { if (name !== up) { up = name; since = performance.now(); } window.demo && (demo.prop = name); };
+  world.station = null;
+  world.screenQuad = (name) => {
+    if (mode === 'none' || !SHAPES[name]) return null;
+    const age = performance.now() - since;
+    if (HELD.includes(name) ? up !== name || age < 80 : world.station !== name) return null;
+    const [cx, cy, ratio, tall] = SHAPES[name], k = mode === 'small' ? 0.35 : 1, H = Math.min(tall * innerHeight, innerWidth * 0.95 / ratio) * k, W = H * ratio, t = mode === 'tilt' ? TILT[name] : [0, 0, 0, 0], drop = HELD.includes(name) ? Math.max(0, 1 - age / 350) * innerHeight * 0.12 : 0, x = Math.min(cx * innerWidth, innerWidth - W / 2 - 24), y = Math.min(cy * innerHeight + drop, innerHeight - H / 2 - 4 + drop);
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b], i) => ({x: x + a * W / 2 + t[(i + 1) % 4] * W, y: y + b * H / 2 + t[i] * H}));
+  };
+  renderWorld = () => {
+    if (stage.width !== innerWidth || stage.height !== innerHeight) { stage.width = innerWidth; stage.height = innerHeight; } g.clearRect(0, 0, innerWidth, innerHeight);
+    for (const n of [world.station, up]) { const q = n && world.screenQuad(n); if (!q) continue; g.beginPath(); q.forEach((p) => g.lineTo(p.x, p.y)); g.closePath(); g.lineWidth = 26; g.lineJoin = 'round'; g.strokeStyle = '#0b0b0c'; g.fillStyle = n === 'board' ? '#3b342b' : '#0b0b0c'; g.stroke(); g.fill(); }
+  };
+}
 function realWorld(ctx) {
   const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('stage'), antialias: true}); renderer.outputColorSpace = THREE.SRGBColorSpace;
   world = createWorld({renderer, ...ctx, cards: {drawCard, ...art}});
@@ -85,36 +106,42 @@ async function boot() {
   const bus = createBus(), rng = createRng(5), audio = createAudio({bus, settings}), sim = createSim({state, bus, rng, cards: data}), log = [];
   if (scene !== 'new') { stock(state); state.flags.guide = {step: -1, seen: ['welcome']}; }
   if (q.has('world')) realWorld({state, sim, bus, settings});
+  if (q.has('quads') && !q.has('world')) mockObjects(q.get('quads'));
   const note = (name) => (...a) => { log.push([name, ...a]); };
   let till = null;
   const leave = () => { if (till == null) return; sim.manCounter(till, null); till = null; ui.close(); };
-  const actions = {save: (n) => { log.push(['save', n]); return saveGame(state, n); }, rip: note('rip'), startDuel: note('startDuel'), practiceDuel: note('practiceDuel'), editDeck: note('editDeck'), placeFurniture: note('placeFurniture'), cardName: (r) => data.cardInfo(r.key).name, crewName: (id) => id, applySettings: () => { log.push(['applySettings']); saveSettings(settings); audio.setVolumes(); }, quit: note('quit')};
+  let at = null;
+  const station = (id) => { at = id; world.station = id; ui.openStation(id); }, leaveStation = () => { if (!at) return; at = null; world.station = null; log.push(['leaveStation']); ui.close(); };
+  const actions = {leaveStation, resume: () => {}, save: (n) => { log.push(['save', n]); return saveGame(state, n); }, rip: note('rip'), startDuel: note('startDuel'), practiceDuel: note('practiceDuel'), editDeck: note('editDeck'), placeFurniture: note('placeFurniture'), cardName: (r) => data.cardInfo(r.key).name, crewName: (id) => id, applySettings: () => { log.push(['applySettings']); saveSettings(settings); audio.setVolumes(); }, quit: note('quit')};
   const ui = createUI({root, state, sim, bus, cards: {...data, drawCard, ...art}, world, audio, settings, actions});
   // The few player keys the panels rely on.
   addEventListener('keydown', (e) => {
-    if (till != null) { if (e.code === 'Escape' || e.code === 'KeyE') leave(); else if (e.code === 'Space') { const i = sim.runtime.counters[till].items.findIndex((x) => !x.scanned); if (i >= 0) sim.scan(till, i); } return; }
+    if (till != null) { if (e.code === 'Escape' || e.code === 'KeyE') leave(); else if (e.code === 'Space') { const c = sim.runtime.counters[till], i = c.items.findIndex((x) => !x.scanned); if (i >= 0) sim.scan(till, i); else if (c.phase === 'pay') c.method === 'tap' ? sim.charge(till, c.total) : sim.giveChange(till, c.changeDue); } return; }
     if (ui.blocking()) return;
     if (e.code === 'Tab') { e.preventDefault(); ui.openTablet(); } else if (e.code === 'KeyB') ui.openBinder({}); else if (e.code === 'Escape') ui.openMenu();
   });
   const counter = () => { till = state.furniture.find((f) => f.type === 'counter').uid; sim.manCounter(till, 'player'); ui.openCounter(till); };
+  // Someone at the counter needs the real till for a full round; here the keys call the sim directly.
   const run = (seconds) => { for (let i = 0; i < seconds * 20; i++) sim.tick(0.05); };
   const uidOf = (type) => state.furniture.find((f) => f.type === type)?.uid;
   // Leaves a visitor waiting with a deal of the wanted kind.
   const offer = (kind) => { const S = sim._test, p = S.spawn() || sim.runtime.customers.find((c) => !sim.runtime.offers[c.id]); p.entered = true; for (let i = 0; i < 80; i++) if (S.makeOffer(p) && sim.runtime.offers[p.id].kind === kind) break; ui.openOffer(p.id); return p.id; };
+  const duel = createDuelScreen({root, cards: {...data, drawCard, ...art}, audio, bus, settings, rng});
   let speed = 1;
-  window.demo = {state, sim, ui, bus, audio, settings, log, run, counter, leave, offer, uidOf, set speed(v) { speed = v; }, get till() { return till; }, ready: true};
+  window.demo = {state, sim, ui, bus, audio, settings, log, run, counter, leave, station, offer, get at() { return at; }, uidOf, duel, set speed(v) { speed = v; }, get till() { return till; }, ready: true};
 
   if (!q.has('bare')) {
     const strip = document.createElement('div'); strip.id = 'strip';
     strip.style.cssText = 'position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:4px;padding:4px;z-index:0;font:12px sans-serif';
     const add = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; strip.append(b); };
-    for (const t of ['orders', 'furniture', 'prices', 'licences', 'shop', 'crew', 'events', 'contracts', 'grading', 'market', 'goals', 'bills']) add(t, () => ui.openTablet(t));
+    for (const t of ['orders', 'crew', 'events', 'grading']) add(t, () => ui.openTablet(t));
+    for (const t of ['console', 'board', 'gradebox']) add(`at the ${t}`, () => station(t)); add('handheld', () => ui.openTablet());
     add('binder', () => ui.openBinder({})); add('pick a card', () => ui.openBinder({pick: true}).then((r) => log.push(['picked', r]))); add('price', () => ui.openPrice({product: 'pack_dawn'})); add('counter', counter);
     for (const k of ['sell', 'buy', 'trade']) add(`offer: ${k}`, () => offer(k)); add('bench', () => ui.openBench(uidOf('bench'))); add('machine', () => ui.openBot(uidOf('packbot'))); add('menu', () => ui.openMenu());
-    add('open shop', () => sim.setOpen(true)); add('an hour', () => run(60)); add('close', () => sim.setOpen(false)); add('finish day', () => { run(200); ui.toast(sim.finishDay().reason); });
+    add('duel', () => duel.practice({state, sim})); add('deck', () => duel.editDeck({state, sim})); add('open shop', () => sim.setOpen(true)); add('an hour', () => run(60)); add('close', () => sim.setOpen(false)); add('finish day', () => { run(200); ui.toast(sim.finishDay().reason); });
     root.prepend(strip);
   }
-  document.getElementById('stage').style.background = 'linear-gradient(#5f7f94,#d9c9ac 45%,#8fa3b0 46%,#6c8190)';
+  document.getElementById('stage').style.background = 'linear-gradient(#17191b,#33302b 46%,#24211d 47%,#121110)';
   let last = performance.now();
   const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!ui.paused()) for (let i = 0; i < speed; i++) sim.tick(dt); ui.update(dt); audio.update(dt); renderWorld?.(dt); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);

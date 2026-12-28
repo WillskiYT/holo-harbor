@@ -1,4 +1,4 @@
-// Driftlings duel rules. Pure logic: no DOM, no three.js, seeded random only.
+// Far Survey duel rules. Pure logic: no DOM, no three.js, seeded random only.
 // Two players, 12-card decks, 20 hull, three orbits (lanes). Both sides commit their plays in secret, then the round resolves.
 // Fuel starts at 1, rises to 6. A creature costs its phase in fuel. Unblocked creatures hit the enemy hull.
 export const HULL = 20, ORBITS = 3, DECK = 12, HAND = 4, MAX_FUEL = 6, MAX_ROUNDS = 14;

@@ -14,19 +14,20 @@ const pc = (v) => pct(v);
 export function settingsView(s, change) {
   const slide = (id, label, min, max, step, text) => h('div.set', {key: id}, h('span', null, h('b', null, label), h('small', null, text(s[id]))), range(s[id], (v) => change(id, v), {min, max, step, label, text: text(s[id])}));
   const flip = (id, label, detail) => h('div', {key: id}, toggle(label, s[id], (v) => change(id, v), detail));
-  const group = (name, ...kids) => h('div.stack.tight', {key: name}, h('h3', null, name), ...kids);
+  const group = (name, ...kids) => h('div.stack.tight.group', {key: name}, h('h3', null, name), ...kids);
   return h('div.stack', null,
     group('Sound', slide('master', 'Everything', 0, 1, 0.05, pc), slide('music', 'Music', 0, 1, 0.05, pc), slide('sfx', 'Effects', 0, 1, 0.05, pc)),
     group('Looking around', slide('sensitivity', 'Look speed', 0.2, 3, 0.1, (v) => `${v.toFixed(1)}x`), slide('fov', 'Field of view', 55, 100, 1, (v) => `${Math.round(v)} degrees`), flip('invertY', 'Flip up and down'), flip('bob', 'Head sway while walking')),
     group('Reading', h('div.set', {key: 'size'}, h('b', null, 'Text size'), seg([[1, 'Normal'], [1.15, 'Large'], [1.3, 'Largest']], s.textScale || 1, (v) => change('textScale', v), 'Text size')),
       flip('colorSafe', 'Colour-safe markers', 'Blue and orange in place of green and red'), flip('reducedMotion', 'Less motion', 'Panels and pages change without moving')),
     group('Play', flip('fastRip', 'Quick rip', 'Shorter pack openings'),
+      flip('autoNext', 'Keep ripping', 'Opens the next pack by itself. Any key stops it'),
       h('div.set', {key: 'q'}, h('span', null, h('b', null, 'Picture quality'), h('small', null, 'Lower it if the shop feels slow')), seg([['auto', 'Auto'], ['low', 'Low'], ['medium', 'Mid'], ['high', 'High']], s.quality, (v) => change('quality', v), 'Picture quality'))));
 }
 export const slotText = (i) => `Day ${i.day}, rank ${i.level}, ${fmtShort(i.money)}`;
 export const when = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${plural(m, 'minute')} ago` : m < 1440 ? `${plural(Math.round(m / 60), 'hour')} ago` : `${plural(Math.round(m / 1440), 'day')} ago`; };
 
-const KEYS = [['Walk', 'W', 'A', 'S', 'D'], ['Run', 'Shift'], ['Use or pick up', 'E'], ['Stock, hold to repeat', 'LMB'], ['Take stock back', 'RMB'], ['Rip a pack', 'F'], ['Put down', 'Q'], ['Turn a piece', 'R'], ['Slate', 'Tab'], ['Binder', 'B'], ['Menu', 'Esc'], ['Scan next, at the counter', 'Space'], ['Finish the day', 'Enter']];
+const KEYS = [['Walk', 'W', 'A', 'S', 'D'], ['Run', 'Shift'], ['Use or pick up', 'E'], ['Stock, hold to repeat', 'LMB'], ['Take stock back', 'RMB'], ['Rip a pack', 'F'], ['Put down', 'Q'], ['Turn a piece', 'R'], ['Change a price, on the shelf', 'Wheel'], ['Handheld', 'Tab'], ['Its pages', '1', '9'], ['Work its screen', 'Arrows', 'Enter'], ['Market price, or 10% above', 'E', 'C'], ['Binder', 'B'], ['Menu', 'Esc'], ['Scan next, at the counter', 'Space'], ['Finish the day', 'Enter']];
 
 export function createMenu(env) {
   const {state, settings, actions, layer} = env;
@@ -58,7 +59,7 @@ export function createMenu(env) {
 
   const go = (v) => () => { view = v; copied = ''; sure = null; if (v === 'export') code = exportSave(state); env.redraw(); layer.querySelector('.hh-body')?.scrollTo?.(0, 0); };
   const VIEWS = {
-    main: () => h('div.stack', {key: 'main'}, h('p.mut', null, `Day ${state.day}, rank ${state.level}. The shop is paused.`),
+    main: () => h('div.stack.tight.menu', {key: 'main'}, h('p.mut', null, `Day ${state.day}, rank ${state.level}. The shop is paused.`),
       btn('Back to the shop', () => env.shut('menu'), {cls: 'go', focus: true}), btn('Save', go('save'), {ic: 'save'}), btn('Settings', go('settings'), {ic: 'gear'}), btn('Controls', go('keys'), {ic: 'info'}), btn('Copy your save', go('export'), {ic: 'copy'}),
       btn(env.tutorial.running() ? 'Turn the guide off' : 'Start the guide again', () => { if (env.tutorial.running()) env.tutorial.stop(); else env.tutorial.restart(); env.redraw(); }, {ic: 'goals'}),
       sure === 'quit' ? h('div.box.stack.tight', {key: 'q'}, h('span', null, 'Your shop is saved first, then you return to the title screen.'), h('div.row', null, btn('Save and leave', () => actions.quit(), {cls: 'go small'}), btn('Stay', go('main'), {cls: 'small'})))

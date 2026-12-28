@@ -41,8 +41,8 @@ add('comic_tide',    'Tidebreaker, Vol. 1',   'comic',   [0.15, 0.22, 0.025], 16
 add('game_dock',     'Dock & Dash',           'game',    [0.27, 0.27, 0.08], 6,  1750, 2600, {level: 10, cost: 39000});
 add('game_salvage',  'Salvage Rights',        'game',    [0.27, 0.27, 0.08], 6,  3040, 4400, {level: 19, cost: 105000});
 add('game_council',  'Orbital Council',       'game',    [0.27, 0.27, 0.08], 6,  5150, 7300, {level: 27, cost: 252000});
-add('plush_a',       'Plush Driftling: Small','plush',   [0.2, 0.2, 0.18],   8,  1330, 2000, {level: 9, cost: 25000});
-add('plush_b',       'Plush Driftling: Big',  'plush',   [0.3, 0.32, 0.26],  4,  3130, 4600, {level: 21, cost: 114000});
+add('plush_a',       'Specimen Plush: Small','plush',   [0.2, 0.2, 0.18],   8,  1330, 2000, {level: 9, cost: 25000});
+add('plush_b',       'Specimen Plush: Large',  'plush',   [0.3, 0.32, 0.26],  4,  3130, 4600, {level: 21, cost: 114000});
 add('fig_a',         'Figure: Drift Series',  'figure',  [0.15, 0.22, 0.12], 8,  2390, 3500, {level: 12, cost: 49000});
 add('fig_b',         'Figure: Nova Series',   'figure',  [0.15, 0.22, 0.12], 8,  7180, 10200, {level: 25, cost: 228000});
 // Made at the sorting bench from spare cards, never ordered.

@@ -34,7 +34,8 @@ export function installCustomers(S) {
   };
 
   // Arrivals ---------------------------------------------------------------------------------------
-  S.capacity = () => Math.min(MAX_PEOPLE, 7 + 2 * state.modules.filter((m) => m.kind === 'shop').length + Math.floor(state.level / 6));
+  // A shop worth looking at holds a few more people before it feels crowded.
+  S.capacity = () => Math.min(MAX_PEOPLE, 7 + 2 * state.modules.filter((m) => m.kind === 'shop').length + Math.floor(state.level / 6) + Math.min(4, Math.floor(state.appeal / 12)));
   const shipToday = () => S.shipOn(state.day);
   function look(kind) {
     const species = rng.weighted(SPECIES_WEIGHTS);
@@ -80,6 +81,19 @@ export function installCustomers(S) {
     S.goTo(p, {x: DOOR.x + rng.range(-0.6, 0.6), z: DOOR.z}, 'door');
     run.customers.push(p);
     return p;
+  };
+
+  // Early birds: a few people already stand outside before the doors open. They give up in ones and twos, so a slow morning
+  // costs a little. Day one waits for the player, who is still learning where things are.
+  S.earlyBirds = () => Math.round((2 + S.capacity() / 5) * state.buzz);
+  S.gatherOutside = () => {
+    for (let i = 0, n = S.earlyBirds(); i < n; i++) {
+      const p = S.spawn(false);
+      if (!p) return;
+      const at = nav.nearest(-1.9 - (i % 5) * 0.75 + rng.range(-0.12, 0.12), 1.3 + Math.floor(i / 5) * 0.8 + rng.range(-0.15, 0.15), 1.5);
+      if (!at) { run.customers.pop(); return; }
+      Object.assign(p, {x: at.x, z: at.z, do: 'outside', then: null, goal: null, path: null, speed: 0, anim: 'idle', heading: Math.PI, early: true, t: state.day === 1 ? 700 : rng.range(100, 320), lag: 0.4 + i * rng.range(0.7, 1.3)});
+    }
   };
 
   // Shelves ----------------------------------------------------------------------------------------
@@ -140,6 +154,15 @@ export function installCustomers(S) {
     p.picks = [];
     for (const o of wanted) for (let k = 0; o.s.product === id && k < o.s.qty && left > 0; k++, left--) p.picks.push({f, slot: o.i, id, price});
   }
+  // Nobody reaches past the player: a shelf being filled or repriced is left alone for a moment, though not for ever.
+  const GRACE = 3, GRACE_MAX = 9;
+  const hands = new Map();
+  S.touch = (key) => hands.set(key, S.clock + GRACE);
+  S.handsOn = (p, slots) => {
+    const f = p.target.f, on = slots.some((i) => S.clock < Math.max(hands.get(`${f.uid}:${i}`) || 0, hands.get(f.slots[i]?.product) || 0));
+    if (!on) { p.held = 0; return false; }
+    return (p.held = (p.held || 0) + 0.3) < GRACE_MAX;
+  };
   function takeOne(p) {                                                  // returns false when the shelf no longer matches the plan
     const {f, slot, id, price} = p.picks.shift(), s = f.slots[slot];
     if (!S.furn(f.uid) || s?.product !== id || s.qty < 1 || price > purse(p)) return false;
@@ -396,10 +419,15 @@ export function installCustomers(S) {
         return;
       }
       case 'line': return S.tickLine(p, dt);
+      case 'outside':                                                    // in they come once the sign turns, one after another
+        if (state.phase === 'open') { if ((p.lag -= dt) <= 0) S.goTo(p, {x: DOOR.x + rng.range(-0.6, 0.6), z: DOOR.z}, 'door'); return; }
+        if ((p.t -= dt) <= 0 || state.phase !== 'prep') { p.leaving = true; p.mood = 'fine'; exit(p); }
+        return;
       case 'pause': if ((p.t -= dt) <= 0) (arrive[p.then] || decide)(p); return;
       case 'browse':
         S.turn(p, p.face, dt);
         if ((p.t -= dt) > 0) return;
+        if (S.handsOn(p, p.target.slots)) { p.t = 0.3; return; }
         p.picks = null; judgeShelf(p);
         if (p.picks?.length) { p.do = 'reach'; p.t = 0.35; p.anim = 'reach'; } else pause(p, 0.4, 'decide');
         return;
@@ -407,6 +435,8 @@ export function installCustomers(S) {
         S.turn(p, p.face, dt);
         if ((p.t -= dt) > 0) return;
         if (!p.picks.length) return pause(p, 0.3, 'decide');
+        if (S.handsOn(p, [p.picks[0].slot])) { p.t = 0.3; p.anim = 'browse'; return; }
+        p.anim = 'reach';
         takeOne(p); p.t = 0.42;
         return;
       case 'cards':
@@ -456,15 +486,15 @@ export function installCustomers(S) {
   S.removeDust = (d) => { state.dust.splice(state.dust.indexOf(d), 1); bus.emit('dust:remove', {id: d.id}); tidy(); };
   function shed(p, dt) {
     if (!inShop(p) || p.speed < 0.2 || (p.shed -= dt) > 0) return;
-    p.shed = 2.6;
-    if (p.dusty < 0.12) { p.dusty = 0; return; }
+    p.shed = 5;                                                          // time to catch them before it reaches the floor
+    if (p.dusty < 0.2) { p.dusty = 0; return; }
     S.addDust(p.x, p.z, 0.3 + p.dusty * 0.2);
-    p.dusty = Math.max(0, p.dusty - 0.17);
+    p.dusty = Math.max(0, p.dusty - 0.4);
   }
   S.cleanAt = (x, z, dt, reach = 0.8) => {
     let n = 0;
     for (const d of [...state.dust]) if (Math.hypot(d.x - x, d.z - z) < reach) { n++; if ((d.amount -= 1.5 * dt) <= 0) { S.removeDust(d); S.stat('dust'); S.addXp(1, d.x, d.z); } }
-    for (const p of run.customers) if (p.dusty > 0 && Math.hypot(p.x - x, p.z - z) < reach + 0.2) { n++; p.dusty = Math.max(0, p.dusty - 1.6 * dt); if (!p.dusty) S.stat('dust'); }
+    for (const p of run.customers) if (p.dusty > 0 && Math.hypot(p.x - x, p.z - z) < reach + 0.2) { n++; p.dusty = Math.max(0, p.dusty - 1.6 * dt); if (!p.dusty) { S.stat('dust'); S.addXp(2, p.x, p.z); S.say(p, LINES.clean); } }
     if (n) tidy();
     return n;
   };
@@ -531,7 +561,13 @@ export function installCustomers(S) {
       if (!draw) state.duel[won ? 'wins' : 'losses']++;
       if (won) { state.duel.rank++; S.stat('duelWins'); p.impulse++; S.mood(0.01); }
       S.say(p, won ? LINES.lost : LINES.won);
-      return yes({xp});
+      if (!won) return yes({xp});
+      // The loser hands over a booster of something the shop already sells.
+      const gift = rng.pick(state.licenses.filter((l) => PRODUCT[l].cat === 'pack' && PRODUCT[l].tier === 'std'));
+      S.returnStock(gift, 1, p.x, p.z);
+      S.stat('gifts');
+      bus.emit('toast', {text: `${p.opponent.name} hands you a ${PRODUCT[gift].name}`, tone: 'good'});
+      return yes({xp, gift});
     },
   });
 }

@@ -1,82 +1,32 @@
-// Visual test bench for src/world. Pages: #bench #starter #full #furniture #products #folk #icons #checks
+// Visual test bench for src/world. Pages: #starter #full #furniture #products #folk #icons #checks
 // Add a camera to any page: #full?x=0&y=1.62&z=3&yaw=0&pitch=0&fov=72. Without one, drag to look and use WASD to walk.
 import * as THREE from 'three';
-import {createCrowd} from '../src/world/people.js';
-import {canvas, texture, paintFaces, fitText} from '../src/world/art.js';
-import {createWorld} from '../src/world/index.js';
+import {createWorld, preload} from '../src/world/index.js';
+import {shared} from '../src/world/material.js';
 import {createBus} from '../src/core/bus.js';
 import {createRng} from '../src/core/rng.js';
 import {newGame, nextUid} from '../src/core/state.js';
 import * as L from '../src/core/layout.js';
 import {FURN, FURNITURE} from '../src/data/furniture.js';
 import {PRODUCTS, PRODUCT} from '../src/data/products.js';
+import {CHIPS} from '../src/core/money.js';
+import {drawCard, cardBack, packArt} from '../src/cards/face.js';
+import {cardAtlas} from '../src/cards/atlas.js';
 import * as cardData from '../src/data/cards.js';
 import {STYLES} from '../src/data/styles.js';
 import {createSim} from '../src/sim/index.js';
 
+const art = {drawCard, cardBack, packArt, cardAtlas};
 const el = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({canvas: el, antialias: true});
 window.demo = {ready: false};
 
-function people(n) {
-  const out = [], anims = ['walk', 'idle', 'browse', 'reach', 'queue', 'pay', 'cheer', 'sad', 'scan', 'carry', 'clean'];
-  for (let i = 0; i < n; i++) out.push({id: i + 1, kind: i % 9 === 8 ? 'crew' : 'customer', look: {seed: i * 77 + 3, species: i % 6}, x: (i % 5 - 2) * 0.9, z: -Math.floor(i / 5) * 1.0, heading: 0.3, anim: n === 25 ? 'walk' : anims[i % anims.length], speed: 1, bag: i % 3 ? [] : [1], patience: 1, bubble: null});
-  return out;
-}
-
-function bench() {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100), folk = people(25);
-  scene.background = new THREE.Color('#33475a');
-  scene.add(new THREE.HemisphereLight('#fff6e8', '#8c7a6e', 2.0)); const d = new THREE.DirectionalLight('#fff1dc', 2.0); d.position.set(2, 5, 4); scene.add(d);
-  cam.position.set(0, 2.2, 4.2); cam.lookAt(0, 0.6, -1.5);
-  renderer.setSize(1280, 720, false);
-  const faces = canvas(1024, 512); paintFaces(faces);
-  const crowd = createCrowd(scene, texture(faces));
-  const step = (dt, t) => { crowd.begin(); folk.forEach((p) => { p.z += dt * 0.6; if (p.z > 1.5) p.z -= 5; crowd.draw(p, dt, t); }); crowd.end(); };
-  step(0.016, 0); renderer.render(scene, cam);
-  const run = (fn, n) => { const t0 = performance.now(); for (let i = 0; i < n; i++) fn(i); return (performance.now() - t0) / n; };
-  run((i) => step(1 / 60, i / 60), 200);
-  const cpu = run((i) => step(1 / 60, i / 60), 2000);
-  renderer.info.reset(); renderer.render(scene, cam);
-  const inst = {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
-  // The same crowd as ordinary meshes: one object per part.
-  const flat = new THREE.Scene(); flat.background = scene.background; scene.children.filter((o) => o.isLight).forEach((l) => flat.add(l.clone()));
-  let objects = 0;
-  for (const s of Object.values(crowd.streams)) { const m = s.material.clone(); m.defines = {}; for (let i = 0; i < s.n; i++) { const o = new THREE.Mesh(s.source, new THREE.MeshToonMaterial({vertexColors: true})); o.matrixAutoUpdate = false; s.mesh.getMatrixAt(i, o.matrix); flat.add(o); objects++; } }
-  renderer.render(flat, cam); renderer.info.reset(); renderer.render(flat, cam);
-  const naive = {objects, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
-  // CPU submission cost only: a tiny viewport keeps the software rasteriser out of the numbers.
-  renderer.setSize(8, 8, false); const gl = renderer.getContext();
-  const tInst = run((i) => { step(1 / 60, i / 60); renderer.render(scene, cam); }, 300); gl.finish();
-  const tNaive = run(() => renderer.render(flat, cam), 300); gl.finish();
-  renderer.setSize(1280, 720, false); renderer.render(scene, cam);
-  return {crowdUpdateMs: +cpu.toFixed(3), inst, naive, frameMsInstanced: +tInst.toFixed(2), frameMsSeparate: +tNaive.toFixed(2)};
-}
-
-// Stand-in card art: a coloured frame with the name, packed into one atlas page.
-const stubCards = (() => {
-  const cv = canvas(1024, 1024), g = cv.getContext('2d'), tex = texture(cv), map = new Map(), W = 102, H = 143;
-  return {
-    drawCard: () => cv, packArt: () => null, cardBack: () => cv,
-    cardAtlas: {uv(key) {
-      let i = map.get(key);
-      if (i === undefined) {
-        map.set(key, i = map.size % 70);
-        const x = (i % 10) * W, y = Math.floor(i / 10) * H, info = cardData.cardInfo(key), col = cardData.ELEMENTS.find((e) => e.id === info.element)?.color || '#888';
-        g.fillStyle = '#f6efe2'; g.fillRect(x, y, W, H); g.fillStyle = col; g.fillRect(x + 6, y + 6, W - 12, H - 12); g.fillStyle = '#0d1b2a'; g.fillRect(x + 12, y + 26, W - 24, 62);
-        g.fillStyle = ['#fff', '#9fe4f2', '#c9a5ff', '#ffc845', '#ff7a3d', '#ff5fa0'][info.finish]; g.beginPath(); g.arc(x + W / 2, y + 57, 22, 0, 7); g.fill();
-        fitText(g, info.name, x + W / 2, y + 17, W - 18, 14, {color: '#fff'}); tex.needsUpdate = true;
-      }
-      return {texture: tex, offset: [(i % 10) * W / 1024, 1 - (Math.floor(i / 10) + 1) * H / 1024], scale: [W / 1024, H / 1024]};
-    }},
-  };
-})();
 const [page, query] = location.hash.slice(1).split('?'), Q = new URLSearchParams(query || ''), num = (k, d) => (Q.has(k) ? +Q.get(k) : d);
 
 function boot(state, {fill = true} = {}) {
   const bus = createBus(), rng = createRng(7), sim = createSim({state, bus, rng, cards: cardData});
   if (fill) stockUp(state);
-  const world = createWorld({renderer, state, sim, bus, cards: stubCards, settings: {fov: 72}});
+  const world = createWorld({renderer, state, sim, bus, cards: art, settings: {fov: 72}});
   renderer.setPixelRatio(1);
   const fit = () => { renderer.setSize(innerWidth, innerHeight, false); world.resize(innerWidth, innerHeight); };
   fit(); addEventListener('resize', fit);
@@ -155,12 +105,12 @@ function finish(ctx, view, extra = {}) {
     v.x += (-Math.sin(v.yaw) * f + Math.cos(v.yaw) * r) * s; v.z += (-Math.cos(v.yaw) * f - Math.sin(v.yaw) * r) * s;
     cam.position.set(v.x, v.y, v.z); cam.rotation.set(v.pitch, v.yaw, 0, 'YXZ'); world.update(dt); renderer.render(world.scene, cam);
   });
-  window.demo.ctx = ctx; window.demo.styles = STYLES;
+  window.demo.ctx = ctx; window.demo.shared = shared; window.demo.styles = STYLES;
+  window.demo.look = (x, y, z, yaw = 0, pitch = 0, fov = 72, n = 30) => { Object.assign(v, {x, y, z, yaw, pitch, fov}); cam.fov = fov; cam.position.set(x, y, z); cam.rotation.set(pitch, yaw, 0, 'YXZ'); world.resize(innerWidth, innerHeight); cam.updateMatrixWorld(); for (let i = 0; i < n; i++) world.update(1 / 30); return window.demo.shot(); };
   window.demo.shot = () => { renderer.info.reset(); renderer.render(world.scene, cam); return {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles}; };
   return out;
 }
 const pages = {
-  bench,
   starter() { const s = newGame({seed: 3}); s.open = Q.has('open'); const ctx = boot(s); if (Q.has('people')) ctx.sim.runtime.customers.push(...crowdOf(ctx, num('people', 6), [-2.6, 2.6, -10, 3])); return finish(ctx, {}); },
   full() {
     const s = fullState(), ctx = boot(s), n = 25, folk = [];
@@ -188,6 +138,18 @@ const pages = {
     anims.forEach((anim, i) => { const crew = ['scan', 'carry', 'clean'].includes(anim); (crew ? ctx.sim.runtime.crew : ctx.sim.runtime.customers).push({id: `p${i}`, kind: crew ? 'crew' : 'x', look: {seed: i * 991 + 17 + num('seed', 0), species: kinds[i % 6]}, x: (i % 6 - 2.6) * 0.85 - 0.6, z: -3 - Math.floor(i / 6) * 1.3, heading: 0.15, anim, speed: 0, bag: i % 3 === 1 ? [1] : [], dusty: i === 0 ? 1 : 0, bubble: {icon: icons[i], text: ''}, patience: i === 4 ? 0.3 : 1}); });
     for (const seat of [0, 1]) ctx.sim.runtime.customers.push({id: `s${seat}`, kind: 'x', look: {seed: 5 + seat * 3, species: kinds[seat + 1]}, x: 3.5, z: -3.6, heading: 0, anim: seat ? 'play' : 'sit', speed: 0, bag: [], dusty: 0, bubble: null, seated: {uid: t1.uid, seat}, patience: 1});
     return finish(ctx, {x: 0, y: 1.3, z: -0.4, pitch: -0.12, fov: 60});
+  },
+  // Behind the till with someone paying: ?phase=scan|tap|chips. Reports how large every key and tray is on screen.
+  counter() {
+    const s = newGame({seed: 3}); s.open = true; const ctx = boot(s), {world, sim} = ctx, f = s.furniture.find((q) => q.type === 'counter'), w = L.localToWorld(f, 0, 0.9), phase = Q.get('phase') || 'scan';
+    const items = ['pack_dawn', 'pack_dawn', 'bbox_dawn', 'sleeves_star', 'deck_dawn', 'dice_moon'].map((id, i) => ({type: 'product', id, price: PRODUCT[id].market, scanned: phase !== 'scan' || i < 2})); items.push({type: 'card', ref: {key: KEYS[7], grade: null}, price: 900, scanned: phase !== 'scan'});
+    const total = 7425, view = {uid: f.uid, phase: phase === 'scan' ? 'scan' : 'pay', method: phase === 'tap' ? 'tap' : 'chips', items, total, tendered: 10000, changeDue: 2575, entry: phase === 'tap' ? 742 : 0, given: [2000, 500], givenTotal: 2500, hint: phase === 'chips' ? 50 : null};
+    sim.runtime.counters[f.uid] = {customerId: 'x', operator: 'player', phase: view.phase, method: view.method, items, total, queue: []};
+    sim.runtime.customers.push({id: 'x', kind: 'x', look: {seed: num('seed', 44)}, ...w, heading: f.rot * Math.PI / 2 + Math.PI, anim: 'pay', speed: 0, bag: [1], dusty: 0, bubble: null, seated: null, patience: 1});
+    const cam = world.camera, pose = world.counterView(f.uid), up = world.update; cam.fov = 72; world.update = (dt) => { world.setRegister(view); up(dt); };
+    const out = finish(ctx, {}); cam.position.copy(pose.position); cam.lookAt(pose.target); cam.updateMatrixWorld(); for (let i = 0; i < 60; i++) world.update(1 / 30);
+    const ray = new THREE.Raycaster(), seen = {}; for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) { ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), cam); const h = world.pick(ray, 6); if (!h) continue; const k = h.kind === 'counterPart' ? h.part : h.kind === 'checkoutItem' ? `item:${h.slot}` : null; if (!k) continue; const b = (seen[k] ||= [x, x, y, y]); b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); }
+    window.demo.boxes = seen; world.highlight(null); window.demo.shot(); return {...out, sizes: Object.fromEntries(Object.entries(seen).map(([k, b]) => [k, `${b[1] - b[0]}x${b[3] - b[2]}`]))};
   },
   // The real simulation running the starter shop for a while (seconds=120).
   live() {
@@ -221,8 +183,19 @@ const pages = {
       T.rackSlots.forEach((q, i) => { const h = aim(at(f, q.x, 1.62, 1.35), at(f, q.x, q.y + 0.15, 0.2)); want(`${f.type} rack ${i}`, h?.kind === 'rackSlot' && h.slot === i, h); });
       if (!T.slots.length && !T.cardSlots.length && !T.rackSlots.length) { const h = aim(at(f, 0.1, 1.62 - base, T.size[2] / 2 + 1), at(f, 0, T.size[1] * 0.5, 0)); want(`${f.type} body`, h?.kind === 'furniture' && h.uid === f.uid, h); }
     }
-    want('sign', aim([1.7, 1.62, 1.8], [1.72, 1.72, 0.15])?.kind === 'openSign', aim([1.7, 1.62, 1.8], [1.72, 1.72, 0.15]));
-    want('sign from inside', aim([1.7, 1.62, -1.6], [1.72, 1.72, -0.15])?.kind === 'openSign', null);
+    want('sign', aim([2, 1.62, 1.8], [2.05, 2.46, 0.12])?.kind === 'openSign', aim([2, 1.62, 1.8], [2.05, 2.46, 0.12]));
+    want('sign from inside', aim([2, 1.62, -1.6], [2.05, 2.46, -0.12])?.kind === 'openSign', aim([2, 1.62, -1.6], [2.05, 2.46, -0.12]));
+    // Wall fixtures: found where the layout says, and square on when leaned in.
+    const cam = world.camera, good = (q) => !!q && q.every((a, i) => { const b = q[(i + 1) % 4], c = q[(i + 2) % 4]; return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > 0; }); cam.fov = 72; cam.updateProjectionMatrix();
+    for (const q of L.FIXTURES) { const n = Math.cos(q.heading), h = aim([q.x + 0.2, 1.62, q.z + n * 1.4], [q.x, q.y, q.z]); want(`fixture ${q.id}`, h?.kind === 'fixture' && h.id === q.id, h); const v = world.fixtureView(q.id); cam.position.copy(v.position); cam.lookAt(v.target); cam.updateMatrixWorld(); const c = world.screenQuad(q.id); want(`screen ${q.id}`, good(c), c); }
+    for (const n of ['binder', 'scanner', 'receipt']) { world.prop(n); for (let i = 0; i < 30; i++) world.update(1 / 30); want(`prop ${n}`, good(world.screenQuad(n)), world.screenQuad(n)); } world.prop(null); for (let i = 0; i < 30; i++) world.update(1 / 30); want('prop put away', !world.screenQuad('binder'), null);
+    // Till: every key, tray, laid-out chip and the customer's hand answer from the staff side, and only while you serve.
+    { const f = state.furniture.find((q) => q.type === 'counter'), v = {uid: f.uid, phase: 'pay', method: 'chips', items: [], total: 7425, tendered: 10000, changeDue: 2575, entry: 0, given: [2000, 500], givenTotal: 2500, hint: 50}, parts = new Set(), sweep = () => { parts.clear(); const p = world.counterView(f.uid); cam.position.copy(p.position); cam.lookAt(p.target); cam.updateMatrixWorld(); for (let y = -1; y < 1; y += 0.025) for (let x = -1; x < 1; x += 0.015) { ray.setFromCamera(new THREE.Vector2(x, y), cam); const h = world.pick(ray, 6); if (h?.kind === 'counterPart' && h.uid === f.uid) parts.add(h.part); } };
+      cam.aspect = 16 / 9; cam.updateProjectionMatrix(); sweep(); want('till closed to visitors', parts.size === 0, [...parts]);
+      sim.runtime.counters[f.uid] = {customerId: null, operator: 'player', phase: 'pay', method: 'chips', items: [], total: 7425, queue: []}; world.setRegister(v); world.update(1 / 30); sweep();
+      for (const p of [...'0123456789'].map((k) => `key:${k}`).concat('key:back', 'key:ok', CHIPS.map((c) => `chip:${c}`), 'tray', 'tray:2000', 'tray:500', 'hand')) want(p, parts.has(p), [...parts]);
+      delete sim.runtime.counters[f.uid]; world.setRegister(null); world.update(1 / 30); }
+    { const c = world.portrait('w1', 96); want('portrait', !c || c.width === 96, c && c.width); }
     want('floor', aim([0, 1.62, 3], [0, 0, 2])?.kind === 'floor', null); want('wall', aim([-4, 1.62, 1], [-4, 0.4, 0])?.kind === 'wall', aim([-4, 1.62, 1], [-4, 0.4, 0]));
     // Pile of three cartons: the top one is the one you can reach.
     const mk = (product, x, z) => { const c = {uid: nextUid(state), kind: 'stock', product, qty: 8, furn: null, x, z, rot: 1, where: 'floor', rack: null}; state.cartons.push(c); bus.emit('carton:add', {uid: c.uid}); return c; };
@@ -263,4 +236,4 @@ const pages = {
     const ms = Math.round(performance.now() - t0); return {...finish(ctx, {}), iconMs: ms, cached: ctx.world.productIcon('pack_dawn', 112) === ctx.world.productIcon('pack_dawn', 112)};
   },
 };
-(async () => { await document.fonts.load('700 20px Unbounded'); await document.fonts.load('600 20px "Red Hat Text"'); await document.fonts.ready; window.demo.result = await (pages[page] || pages.starter)(); await new Promise((r) => setTimeout(r, 50)); window.demo.ready = true; })();
+(async () => { await document.fonts.load('700 20px Unbounded'); await document.fonts.load('600 20px "Red Hat Text"'); await document.fonts.ready; window.demo.load = await preload(); window.demo.result = await (pages[page] || pages.starter)(); await new Promise((r) => setTimeout(r, 50)); window.demo.ready = true; })();

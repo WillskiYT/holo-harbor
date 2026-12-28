@@ -5,7 +5,7 @@ import {EFFECTS} from './effects.js';
 import {createMusic, MOODS} from './music.js';
 
 const curve = (v) => { const x = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0)); return x * x; };   // sliders follow the ear
-export const levelsOf = (s) => ({master: curve(s.master ?? 0.8), sfx: curve(s.sfx ?? 0.8) * 1.5, music: curve(s.music ?? 0.5) * 1.9});
+export const levelsOf = (s) => ({master: curve(s.master ?? 0.8), sfx: curve(s.sfx ?? 0.8) * 1.5, music: curve(s.music ?? 0.5) * 1.5});
 // Shortest time between two of the same sound, in seconds.
 const GAP = {tap: 0.05, detent: 0.03, step: 0.12, stock: 0.035, unstock: 0.035, door: 1.5, coin: 0.05, coins: 0.12, deny: 0.15, page: 0.07, tear: 0.2, hit: 0.06, arrive: 1, mail: 0.5, sweep: 0.25};
 const MAX_VOICES = 90, QUIET = new Set(['tap', 'step', 'tick', 'detent', 'door']);

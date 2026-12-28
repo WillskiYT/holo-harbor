@@ -1,6 +1,6 @@
 // Small shared pages of card faces for cards standing in the shop.
 import * as THREE from 'three';
-import {makeCanvas, INK, CREAM} from './pen.js';
+import {makeCanvas} from './plate.js';
 import {drawCard, fontsReady} from './face.js';
 
 const PAGE = 1024, CW = 113, CH = 158, COLS = 9, ROWS = 6, PER = COLS * ROWS, PAD = 1;
@@ -13,10 +13,10 @@ function newPage() {
 }
 function paint(i, key, grade) {
   const page = pages[(i / PER) | 0], n = i % PER, x = (n % COLS) * CW, y = ((n / COLS) | 0) * CH, g = page.g;
-  g.imageSmoothingQuality = 'high'; g.clearRect(x, y, CW, CH); g.drawImage(drawCard(key, {w: 220}), x + PAD, y + PAD, CW - PAD * 2, CH - PAD * 2);
+  g.imageSmoothingQuality = 'high'; g.clearRect(x, y, CW, CH); g.drawImage(drawCard(key, {w: 168}), x + PAD, y + PAD, CW - PAD * 2, CH - PAD * 2);
   if (grade) {                                                               // the shop builds the plastic slab itself; the picture only needs the number
-    g.fillStyle = INK; g.beginPath(); g.arc(x + CW / 2, y + 15, 14, 0, 7); g.fill(); g.fillStyle = grade >= 10 ? '#ffc845' : grade >= 8 ? '#58d6b0' : CREAM; g.beginPath(); g.arc(x + CW / 2, y + 15, 11.5, 0, 7); g.fill();
-    g.fillStyle = INK; g.font = '700 13px Unbounded, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(grade), x + CW / 2, y + 16);
+    g.fillStyle = '#101112'; g.fillRect(x + CW / 2 - 15, y + 3, 30, 22); g.fillStyle = grade >= 10 ? '#d8b567' : '#ece6d8'; g.fillRect(x + CW / 2 - 13.5, y + 4.5, 27, 19);
+    g.fillStyle = '#101112'; g.font = '600 16px "Red Hat Text", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(grade), x + CW / 2, y + 14.5);
   }
   page.texture.needsUpdate = true;
 }

@@ -94,14 +94,14 @@ export function createBinder(env) {
       h('div', null, h('h3', null, i.name), h('span.sm.mut', null, `${rarity}, ${env.finish(i.finish)}, number ${i.num}`)),
       h('div.row', {style: {'justify-content': 'space-between'}}, h('b.big', null, fmt(value)), h('span', {style: {width: '4.5rem'}}, spark(hist.slice(-14))), trend(value, hist[Math.max(0, hist.length - 8)])),
       h('span.sm', null, e.grade ? `Slab, grade ${e.grade}` : e.n ? `You own ${plural(e.n, 'copy', 'copies')}` : 'You owned this once'),
-      h('div.box.sm.stack.tight', null, h('div.row', null, env.element(d.element), h('span.grow', null, `Phase ${d.phase}`), h('span', null, h('b', null, d.power), ' power'), h('span', null, h('b', null, d.guard), ' guard')), h('span', null, h('b', null, `${d.ability.name}. `), d.ability.text)),
+      h('div.box.sm.stack.tight', null, h('div.row', {style: {gap: '.45rem', 'white-space': 'nowrap'}}, env.element(d.element), h('span.grow', null, `Phase ${d.phase}`), h('span', null, h('b', null, d.power), ' power'), h('span', null, h('b', null, d.guard), ' guard')), h('span', null, h('b', null, `${d.ability.name}. `), d.ability.text)),
       h('p.sm.mut', null, i.species.text));
   }
   // Every number here comes from the same table the packs are rolled from.
   function odds() {
     const boosters = PRODUCTS.filter((p) => p.cat === 'pack'), rows = cards.packOdds(boosters[0].id), std = boosters.find((p) => p.tier === 'std'), prism = boosters.find((p) => p.tier === 'prism');
     const a = cards.packOdds(std.id), b = cards.packOdds(prism.id), say = (c) => (c >= 0.995 ? 'Always' : c >= 0.2 ? pct(c) : `1 in ${Math.round(1 / c).toLocaleString('en-US')}`);
-    return h('div.pad.stack', {style: {background: 'var(--cream)', 'border-radius': '.9rem', 'grid-column': '2 / -1'}},
+    return h('div.pad.stack', {style: {background: 'var(--panel)', border: '1px solid var(--line)', 'grid-column': '2 / -1'}},
       h('h2', null, 'What is in a pack'), h('p', null, `Seven cards. The last one is always rare or better. Every ${cards.PITY} packs without a Solar finish or better, the next one is guaranteed to hold one.`),
       h('div.cols', null,
         h('div.box', null, h('div.kv', {style: {'grid-template-columns': 'minmax(0,1fr) auto auto'}}, h('b', {key: 'h'}, 'At least one'), h('b', {key: 'h1'}, 'Booster'), h('b.num', {key: 'h2'}, 'Prism'), rows.flatMap((r, i) => [h('span', {key: `${r.id}l`, style: {'text-align': 'left', 'font-weight': 400}}, r.label), h('span.num', {key: `${r.id}a`, style: {'font-weight': 400}}, say(a[i].chance)), h('span.num', {key: `${r.id}b`, style: {'font-weight': 400}}, say(b[i].chance))]))),
@@ -121,7 +121,7 @@ export function createBinder(env) {
     const isOdds = tab === 'odds', list = isOdds ? [] : entries(), n = pages(list.length);
     page = clamp(page, 0, n - 1);
     const total = [...sel.values()].reduce((a, b) => a + b, 0), value = [...sel].reduce((v, [k, c]) => v + env.worth(k) * c, 0);
-    const spines = [...SETS.map((s) => [s.id, s.name, s.colors[0], s.id === 'abyss' || s.id === 'fall' ? '#fff' : '#0d1b2a']), ...(!selecting() ? [['slabs', 'Slabs', '#f6efe2', '#0d1b2a']] : []), ...(mode === 'view' ? [['odds', 'Pack odds', '#0d1b2a', '#f6efe2']] : [])];
+    const spines = [...SETS.map((s) => [s.id, s.name, s.colors[0]]), ...(!selecting() ? [['slabs', 'Slabs', '#c9cccd']] : []), ...(mode === 'view' ? [['odds', 'Pack odds', '#5a5f62']] : [])];
     const all = sets.reduce((s, x) => s + found(x), 0);
     const pick = (label, value2, set, opts) => h('select', {'aria-label': label, onchange: (e) => { set(e.target.value); reset(); }}, opts.map(([v, t]) => h('option', {key: v, value: v, selected: v === value2}, t)));
     return h('section.hh-binder', null,
@@ -133,21 +133,21 @@ export function createBinder(env) {
         !isOdds && pick('Element', element, (v) => { element = v; }, [['any', 'Any element'], ...cards.ELEMENTS.map((e) => [e.id, e.name])]),
         h('button.x', {type: 'button', 'aria-label': 'Close binder', onclick: () => env.shut('binder')}, ic('cross', 0.95), 'Esc')),
       h('div.bmid', null,
-        h('div.spines', {role: 'tablist', 'aria-label': 'Sections'}, spines.map(([id, name, c, t]) => h('button', {key: id, type: 'button', role: 'tab', 'aria-selected': String(tab === id), style: {'--c': c, '--t': t}, 'data-snd': 'none', onclick: () => { if (tab === id) return; tab = id; page = 0; at = null; if (sort === 'grade' && id !== 'slabs') sort = 'number'; env.audio.play('page', {dir: 1}); env.redraw(); }}, name))),
-        isOdds ? odds() : [list.length ? spread(list) : h('div.leaves', {key: 'none', style: {'grid-template-columns': '1fr'}}, h('div', {style: {background: 'var(--cream)', color: 'var(--ink)', display: 'grid', 'place-items': 'center'}}, tab === 'slabs' ? none('grading', 'No slabs yet', 'Send a card for grading from your slate.') : none('card', 'Nothing here', 'No card fits these filters.'))), detail()]),
+        h('div.spines', {role: 'tablist', 'aria-label': 'Sections'}, spines.map(([id, name, c]) => h('button', {key: id, type: 'button', role: 'tab', 'aria-selected': String(tab === id), style: {'--c': c}, 'data-snd': 'none', onclick: () => { if (tab === id) return; tab = id; page = 0; at = null; if (sort === 'grade' && id !== 'slabs') sort = 'number'; env.audio.play('page', {dir: 1}); env.redraw(); }}, name))),
+        isOdds ? odds() : [list.length ? spread(list) : h('div.leaves', {key: 'none', style: {'grid-template-columns': '1fr'}}, h('div', {style: {display: 'grid', 'place-items': 'center'}}, tab === 'slabs' ? none('grading', 'No slabs yet', 'Send a card off at the grading box outside.') : none('card', 'Nothing here', 'No card fits these filters.'))), detail()]),
       h('div.bbot', null,
         !isOdds && h('span.row', null, btn('', () => flip(-1, list), {ic: 'left', cls: 'sq small', disabled: !page, aria: 'Previous page', snd: 'none'}), h('span.sm', {style: {'min-width': '5.6rem', 'text-align': 'center'}}, `Page ${page + 1} of ${n}`), btn('', () => flip(1, list), {ic: 'right', cls: 'sq small', disabled: page >= n - 1, aria: 'Next page', snd: 'none'})),
         selecting() ? [h('b', {key: 'n'}, `${plural(total, 'card')} picked, worth ${fmtShort(value)}`), btn('Add spares', spareUp, {key: 'sp', cls: 'small', title: 'Adds duplicates, cheapest first, and always keeps one of each'}), total > 0 && btn('Clear', () => { sel.clear(); env.redraw(); }, {key: 'cl', cls: 'small'}), h('span.grow', {key: 'g'}),
           job ? btn(job.label || 'Done', confirm, {key: 'ok', cls: 'go small', disabled: total < (job.min || 1)})
             : [btn('Grade these', () => toGrading(), {key: 'gr', cls: 'small', disabled: !total}), btn('Take to the bench', () => toBench(), {key: 'bk', cls: 'small', disabled: !total}), btn('Stop picking', () => { mode = 'view'; sel.clear(); env.redraw(); }, {key: 'st', cls: 'dark small'})]]
           : mode === 'view' && !isOdds && [
-            h('span.row.grow', {key: 'c', style: {'min-width': '11rem'}}, h('span.sm', null, sets.includes(tab) ? `${found(tab)} of ${setKeys[tab].length} found` : `${state.graded.length} slabs`), sets.includes(tab) && h('span', {style: {width: '7rem'}}, meter(found(tab) / setKeys[tab].length, 'var(--sun)', 'dark')), h('span.sm', {style: {opacity: 0.8}}, `${all} of 864 in all`)),
+            h('span.row.grow', {key: 'c', style: {'min-width': '11rem'}}, h('span.sm', null, sets.includes(tab) ? `${found(tab)} of ${setKeys[tab].length} found` : `${state.graded.length} slabs`), sets.includes(tab) && h('span', {style: {width: '7rem'}}, meter(found(tab) / setKeys[tab].length, 'var(--amber)')), h('span.sm.mut', null, `${all} of 864 in all`)),
             btn('Pick several', () => { mode = 'select'; job = null; if (tab === 'slabs') tab = 'dawn'; env.redraw(); }, {key: 'p', cls: 'small', ic: 'check'}),
             btn('Practice duel', () => away(actions.practiceDuel), {key: 'pd', cls: 'small', ic: 'duel'}), btn('Edit deck', () => away(actions.editDeck), {key: 'ed', cls: 'small', ic: 'card'})]));
   }
   const away = (fn) => { env.ui.close(); fn?.(); };
   const picked = () => [...sel].flatMap(([k, n]) => Array(n).fill(k));
-  function toGrading() { const k = picked(); env.shut('binder'); env.gradeDraft = k; env.ui.openTablet('grading'); }
+  function toGrading() { const k = picked(); env.shut('binder'); env.gradeDraft = k; env.toast(`${plural(k.length, 'card')} set aside. Take them to the grading box outside the entrance`, 'good', 'grading'); }
   function toBench() {
     const b = state.furniture.find((f) => f.type === 'bench');
     if (!b) return env.toast('You need a Sorting Bench for that', 'warn');
@@ -172,7 +172,7 @@ export function createBinder(env) {
     return new Promise((done) => {
       resolve = o.pick || o.select ? done : null;
       if (!resolve) done(null);
-      env.open('binder', {label: 'Binder', view, key, sound: 'binder', close: () => { const r = resolve; resolve = null; r?.(o.select ? [] : null); }});
+      env.open('binder', {label: 'Binder', on: 'binder', prop: true, min: [62, 36], view, key, sound: 'binder', close: () => { const r = resolve; resolve = null; r?.(o.select ? [] : null); }});
     });
   }
   return {open};

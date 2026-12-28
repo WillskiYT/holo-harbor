@@ -8,6 +8,7 @@ import * as cards from './data/cards.js';
 import {drawCard, cardBack, packArt, cardAtlas, makeCardMesh, setMark, PackOpening} from './cards/index.js';
 import {createSim} from './sim/index.js';
 import {createWorld} from './world/index.js';
+import {preload} from './world/assets.js';
 import {createUI} from './ui/index.js';
 import {createAudio} from './audio/index.js';
 import {createDuelScreen} from './duel/screen.js';
@@ -69,6 +70,7 @@ function startGame(state, slot, renderer) {
   const actions = {
     save, rip, startDuel,
     leaveCounter: () => player.leaveCounter(),
+    leaveStation: () => player.leaveStation(),
     resume: () => player.resume(),
     practiceDuel: () => away(() => duel.practice({state, sim})),
     editDeck: () => away(() => duel.editDeck({state, sim})),
@@ -98,12 +100,14 @@ function startGame(state, slot, renderer) {
   addEventListener('visibilitychange', () => { if (document.hidden && !over) save(AUTOSAVE); });
   bus.on('day:start', () => save(AUTOSAVE));
 
+  const tools = {draw: true};
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(MAX_DT, Math.max(0, (now - last) / 1000));
     last = now;
     if (over) return;
-    const paused = opening.active || duel.active || ui.paused?.();     // menus and close-ups stop the shop clock
+    const inHands = opening.active && opening.overlay;                 // packs open in your hands while the shop carries on
+    const paused = (opening.active && !inHands) || duel.active || ui.paused?.();     // menus and close-ups stop the shop clock
     if (!paused) {
       sim.runtime.player = {x: player.me.x, z: player.me.z};           // so furniture can't trap you
       sim.tick(dt);
@@ -111,12 +115,18 @@ function startGame(state, slot, renderer) {
       if ((sinceSave += dt) > AUTOSAVE_SECONDS) { sinceSave = 0; save(AUTOSAVE); }
     }
     ui.update(dt); audio.update(dt); duel.update(dt);
-    if (opening.active) { opening.update(dt); opening.render(); return; }
+    if (opening.active) opening.update(dt);
+    if (tools.draw === false) { world.update(paused ? 0 : dt); player.update(dt); world.scene.updateMatrixWorld(); return; }   // tests on machines without a graphics card
+    if (opening.active && !inHands) { opening.render(); return; }
     player.update(dt);
     world.update(paused ? 0 : dt);
     renderer.render(world.scene, world.camera);
+    if (inHands && opening.active) {                                   // hands and cards sit in front of everything
+      renderer.autoClear = false; renderer.clearDepth();
+      try { opening.render(); } finally { renderer.autoClear = true; }
+    }
   });
-  return {state, sim, world, ui, audio, player, bus, opening, duel, cards, save, actions};
+  return {state, sim, world, ui, audio, player, bus, opening, duel, cards, save, actions, tools};
 }
 
 async function boot() {
@@ -126,9 +136,20 @@ async function boot() {
     root.innerHTML = '<p class="fatal">Holo Harbor needs WebGL. Turn on hardware acceleration in your browser, then reload.</p>';
     return;
   }
+  let loadedPart = 0;
+  const assets = preload((v) => { loadedPart = v; }).catch(() => null);      // people and surfaces arrive while the title is up
   const slots = [1, 2, 3, AUTOSAVE].map((s) => saveInfo(s) || {slot: s, empty: true});
   const pick = await createUI.title({root, slots, settings});
   const state = (pick.action === 'load' && (pick.state || loadGame(pick.slot))) || newGame({shopName: pick.shopName});
+  if (loadedPart < 1) {
+    const note = document.createElement('div');
+    note.className = 'boot-load'; note.setAttribute('role', 'status');
+    note.style.cssText = 'position:fixed;inset:0;display:grid;place-content:center;gap:10px;background:#0a0b0d;color:#e9e9e6;font:500 14px "Red Hat Text",sans-serif;z-index:99';
+    note.innerHTML = '<span>Loading the shop</span><i style="display:block;width:240px;height:2px;background:#2a2c30"><b style="display:block;height:100%;width:0;background:#e8a33d"></b></i>';
+    document.body.append(note);
+    const bar = note.querySelector('b'), timer = setInterval(() => { bar.style.width = `${Math.round(loadedPart * 100)}%`; }, 80);
+    await assets; clearInterval(timer); note.remove();
+  }
   const game = startGame(state, pick.slot === AUTOSAVE ? 1 : pick.slot, renderer);
   if (new URLSearchParams(location.search).has('dev')) window.harbor = game;       // test hook
 }

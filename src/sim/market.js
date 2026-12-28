@@ -9,6 +9,8 @@ const HIST = 30;
 // How sharply demand falls around the tipping point. Collectable gifts forgive a high price, sealed boxes do not.
 const SPREAD = {pack: 0.056, boosterbox: 0.048, bulk: 0.08, figure: 0.08, plush: 0.085, comic: 0.075, binder: 0.07, card: 0.09};
 export const roundPrice = (cents, mode) => Math.max(1, mode === 'whole' ? Math.max(100, Math.round(cents / 100) * 100) : mode === 'quarter' ? Math.max(25, Math.round(cents / 25) * 25) : Math.round(cents));
+// A price with little loose change in it, so counting out coins stays quick: steps of 5 cents, then quarters from $2.00.
+export const tidyPrice = (cents) => { const step = cents < 200 ? 5 : 25; return Math.max(step, Math.round(cents / step) * step); };
 export const isCents = (n) => Number.isSafeInteger(n);
 
 export function installMarket(S) {
@@ -43,7 +45,7 @@ export function installMarket(S) {
   S.ensurePrice = (id) => {
     if (state.prices[id]) return;
     const rule = state.rules[PRODUCT[id].cat];
-    setPrice(id, rule ? roundPrice(S.marketPrice(id) * (1 + rule.markup / 100), rule.round) : S.marketPrice(id));
+    setPrice(id, rule ? roundPrice(S.marketPrice(id) * (1 + rule.markup / 100), rule.round) : tidyPrice(S.marketPrice(id)));
   };
   const applyRule = (cat) => {
     const rule = state.rules[cat];
@@ -109,13 +111,17 @@ export function installMarket(S) {
       const market = S.marketPrice(id), cost = S.unitCost(id);
       let best = market, bestV = -1;
       for (let r = 0.9; r <= 1.4; r += 0.01) { const v = (market * r - cost) * S.chanceAt(p.cat, r); if (v > bestV) { bestV = v; best = market * r; } }
-      return roundPrice(best, best >= 400 ? 'quarter' : 'none');
+      return tidyPrice(best);
     },
+    // One key press at the tag: market price plus a markup in percent, without odd cents.
+    tidyPrice: (id, markup = 0) => (PRODUCT[id] ? tidyPrice(S.marketPrice(id) * (1 + markup / 100)) : 0),
+    tidyCardPrice: (ref, markup = 0) => (ref?.key ? tidyPrice(S.cardValue(ref) * (1 + markup / 100)) : 0),
     setPrice(id, cents) {
       if (!PRODUCT[id]) return no('No such product');
       if (!isCents(cents) || cents < 1) return no('Enter a price above zero');
       if (cents > S.marketPrice(id) * 20) return no('Nobody would ever pay that');
       setPrice(id, cents);
+      S.touch(id);
       S.stat('priced');
       return yes({price: cents});
     },

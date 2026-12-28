@@ -51,7 +51,7 @@ export function createSim({state, bus, rng, cards}) {
     state.bags = {}; state.carry = {};
     S.planShips(); S.refreshAppeal(); S.layLines(); S.syncFurniture(); S.today();
     if (state.phase !== 'report') for (const e of state.crew) S.spawnCrew(e, true);
-    S.checkGoals();
+    if (state.phase === 'prep') S.gatherOutside();
   }
 
   // Clock ------------------------------------------------------------------------------------------
@@ -92,6 +92,7 @@ export function createSim({state, bus, rng, cards}) {
     if (state.event?.day === state.day && state.event.prepaid) S.today().running.hosting += state.event.prepaid;
     S.collectBills(); S.marketDay(); S.applyRules(); S.planShips(); S.contractMorning(); S.gradeMorning(); S.relief();
     for (const e of state.crew) S.spawnCrew(e, false);
+    S.gatherOutside();
     S.checkGoals();
   }
 
@@ -174,7 +175,7 @@ export function createSim({state, bus, rng, cards}) {
       return yes({bonus: can.bonus});
     },
     nav: {path: (a, b) => S.nav.path(a, b), blocked: (x, z, r) => S.nav.blocked(x, z, r)},
-    clockInfo: () => ({opens: OPEN_AT, closes: CLOSE_AT, inside: visitors().length, capacity: S.capacity(), visitorsToday: Math.round(S.dayVisitors())}),
+    clockInfo: () => ({opens: OPEN_AT, closes: CLOSE_AT, inside: visitors().length, capacity: S.capacity(), visitorsToday: Math.round(S.dayVisitors()) + S.earlyBirds()}),
     topRank: TOP_RANK,
   });
   Object.defineProperty(sim, '_test', {value: S, enumerable: false});    // the test suite looks inside; nothing else should

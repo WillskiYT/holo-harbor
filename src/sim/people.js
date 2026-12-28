@@ -50,6 +50,7 @@ export const LINES = {
   bargain: {icon: 'heart', text: ['What a price', 'I am taking a few', 'Good deal']},
   pretty:  {icon: 'heart', text: ['Look at that one', 'It shines', 'That is going in my binder']},
   paid:    {icon: 'heart', text: ['Thank you', 'See you next docking', 'Keep the change']},
+  clean:   {icon: 'smile', text: ['Oh, thank you', 'That is better']},
   noisy:   {icon: 'dust', text: ['Bit dusty in here']},
   won:     {icon: 'star', text: ['Got you', 'Best match all week']},
   lost:    {icon: 'sad', text: ['So close', 'One more round']},

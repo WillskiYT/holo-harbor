@@ -30,11 +30,6 @@ export function createHud(env) {
   const nameOf = (u) => (typeof u === 'string' ? u : u?.name || u?.title || '');
 
   // Pieces ---------------------------------------------------------------------------------------------------------
-  function dial() {
-    const t = clamp((state.minute - opens) / (closes - opens), 0, 1), a = Math.PI * (1 - t), x = 45 + Math.cos(a) * 36, y = 44 - Math.sin(a) * 36;
-    const len = Math.PI * 36;
-    return h('span.orbit', {'aria-hidden': 'true', html: `<svg viewBox="0 0 90 53" width="100%" height="100%"><path d="M9 44A36 36 0 0 1 81 44"/><path class="lit" d="M9 44A36 36 0 0 1 81 44" stroke-dasharray="${(len * t).toFixed(1)} 200"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="#f6efe2"/><text x="45" y="45">${clockText(state.minute)}</text></svg>`});
-  }
   const WORD = {prep: 'Closed', open: 'Open', closing: 'Closing up', report: 'Day done'};
   function shipLine() {
     const s = env.forecast()[0];
@@ -44,20 +39,20 @@ export function createHud(env) {
     if (tutorial.active()) return null;
     const g = env.topGoal();
     return g && h('div.hh-goal.plate', null, h('div.row', null, h('span.grow', null, g.title), h('b', {style: {'white-space': 'nowrap'}}, g.done ? 'Done' : `${g.showProgress} of ${g.showTarget}`)),
-      meter(g.target ? g.progress / g.target : 0, 'var(--tang)', 'dark'), (g.done || g.hint) && h('span.sm', {style: {color: 'var(--mist)'}}, g.done ? 'Claim it in the slate, under Goals' : g.hint));
+      meter(g.target ? g.progress / g.target : 0, 'var(--amber)'), (g.done || g.hint) && h('span.sm', {style: {color: 'var(--mute)'}}, g.done ? 'Claim it at the notice board' : g.hint));
   }
 
   function draw() {
-    const xp = env.xp(), c = 2 * Math.PI * 24, open = state.phase === 'open' ? 'open' : state.phase === 'closing' ? 'closing' : '';
+    const xp = env.xp(), open = state.phase === 'open' ? 'open' : state.phase === 'closing' ? 'closing' : '', ship = shipLine();
     render(quiet,
-      h('div.hh-till.plate', null,
-        h('span.hh-rank', {role: 'img', 'aria-label': `Rank ${state.level}`}, h('span', {html: `<svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24"/><circle class="on" cx="28" cy="28" r="24" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - xp.t)).toFixed(1)}"/></svg>`}), String(state.level)),
-        h('span', null, h('span.cash', {style: {display: 'block'}}, fmt(state.money)), h('span.sm', null, `Day ${state.day}`))),
+      h('div.hh-till.plate', null, h('span.cash', null, fmt(state.money)), h('span', null, `Day ${state.day}`), h('span.hh-rank', null, `Rank ${state.level}`, meter(xp.t, 'var(--amber)'))),
       delta && h('div.hh-delta', {key: `d${delta.id}`, class: delta.v > 0 ? 'up' : 'down'}, `${delta.v > 0 ? '+' : ''}${fmt(delta.v)}`),
-      h('div.hh-dial.plate', null, dial(), h('span', null, h('span.state', {class: open}, WORD[state.phase] || 'Closed'), shipLine() && h('span.ship.cut', {style: {display: 'block'}}, shipLine()))),
+      h('div.hh-dial.plate', null, h('span.time', null, h('span.state', {class: open}, WORD[state.phase] || 'Closed'), h('b', null, clockText(state.minute))), ship && h('span.ship.cut', {style: {display: 'block'}}, ship),
+        meter((state.minute - opens) / (closes - opens), '#8b9092')),
       h('div.hh-side', null, tutorial.coach(), goalPlate()),
-      env.canFinish() && !env.panelOpen() && h('div.hh-callout.plate', null, 'The shop is empty', keycap('Enter'), 'Finish the day'),
-      state.phase === 'report' && !env.panelOpen() && h('div.hh-callout.plate', null, `Day ${state.day} is done`, keycap('Enter'), `Start day ${state.day + 1}`),
+      env.counter?.hint(),
+      env.canFinish() && !env.panelOpen() && !env.counter?.active && h('div.hh-callout.plate', null, 'The shop is empty', keycap('Enter'), 'Finish the day'),
+      state.phase === 'report' && !env.panelOpen() && !env.counter?.active && h('div.hh-callout.plate', null, `Day ${state.day} is done`, keycap('Enter'), `Start day ${state.day + 1}`),
       rankUp && h('div.hh-rankup', {key: `r${rankUp.level}`, role: 'status'}, h('h2', null, `Rank ${rankUp.level}`),
         rankUp.unlocks.length > 0 && h('p', null, `New: ${rankUp.unlocks.slice(0, 4).map(nameOf).filter(Boolean).join(', ')}${rankUp.unlocks.length > 4 ? ` and ${rankUp.unlocks.length - 4} more` : ''}`)));
   }
@@ -67,9 +62,9 @@ export function createHud(env) {
       cross && h('div.hh-cross', {html: `<svg viewBox="0 0 48 48" width="100%" height="100%"><circle class="dot" cx="24" cy="24" r="${p ? 4.500 : 3}"/><circle class="ring" cx="24" cy="24" r="18" stroke-dasharray="113" stroke-dashoffset="113"/></svg>`}),
       cross && p && h('div.hh-prompt.plate', null, h('div.t', null, p.title), p.detail && h('div.d', null, p.detail), p.price && h('div.p', null, p.price),
         p.keys?.length > 0 && h('div.hh-keys', null, p.keys.map((k) => h('span', {key: k.key + k.label}, keycap(k.key), k.label)))),
-      held && h('div.hh-held.plate', null, h('span', null, h('b', null, held.title), held.detail && h('span.sm', {style: {color: 'var(--mist)', display: 'block'}}, held.detail)),
+      held && h('div.hh-held.plate', null, h('span', null, h('b', null, held.title), held.detail && h('span.sm', {style: {color: 'var(--mute)', display: 'block'}}, held.detail)),
         held.keys?.length > 0 && h('div.hh-keys', null, held.keys.map((k) => h('span', {key: k.key + k.label}, keycap(k.key), k.label)))),
-      cross && !p && lockHint > 1.2 && !env.panelOpen() && h('div.hh-hint.plate', null, env.noLock() ? 'Drag to look around' : 'Click to look around'));
+      cross && !p && !env.isOpen('scanner') && lockHint > 1.2 && !env.panelOpen() && !env.counter?.active && h('div.hh-hint.plate', null, env.noLock() ? 'Drag to look around' : 'Click to look around'));
     const ring = aim.querySelector('.ring');
     if (ring) ring.setAttribute('stroke-dashoffset', off.toFixed(1));
   }

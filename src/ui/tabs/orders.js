@@ -28,7 +28,7 @@ export function ordersTab(env) {
     const s = env.stockOf(p.id), n = cart.get(p.id) || 0, low1 = env.isLow(p.id), c = cost(p);
     return h('div.item.o-row', {key: p.id},
       env.porthole(p.id),
-      h('span.n', null, h('b', null, p.name), h('small', null, `${p.carton} at ${fmt(sim.unitCost(p.id))}`)),
+      h('span.n', null, h('b', null, p.name), h('small.wide', null, `${p.carton} at ${fmt(sim.unitCost(p.id))}`), h('small.slim', {class: low1 ? 'loss' : ''}, s.labels ? `${s.shelf} of ${s.room}, ${fmtShort(c)}` : `No shelf, ${fmtShort(c)}`)),
       h('span.opt.sm', null, h('b', {class: low1 ? 'loss' : ''}, s.labels ? `${s.shelf} of ${s.room}` : 'No shelf yet'), h('small', null, s.coming ? `${s.back} in cartons, ${s.coming} coming` : `${s.back} in cartons`)),
       h('span.num.opt', null, h('b', null, fmtShort(c))),
       h('span', {style: {'justify-self': 'end'}}, stepper(n, (v) => set(p.id, v), {max: 40, label: `Cartons of ${p.name}`})));
@@ -39,7 +39,7 @@ export function ordersTab(env) {
       h('h3', null, 'This order'),
       l.length ? h('div.stack.tight', null, l.map((x) => h('div.row.sm', {key: x.product}, h('b', null, `${x.cartons}x`), h('span.grow.cut', null, PRODUCT[x.product].name), h('span', null, fmtShort(cost(PRODUCT[x.product]) * x.cartons)),
         h('button', {type: 'button', 'aria-label': `Remove ${PRODUCT[x.product].name}`, onclick: () => set(x.product, 0)}, ic('cross', 0.9)))))
-        : h('p.sm.mut', null, 'Add cartons from the list, or let the slate work out what your shelves need.'),
+        : h('p.sm.mut', null, 'Add cartons from the list, or let the console work out what your shelves need.'),
       btn('Fill the gaps', fill, {ic: 'bolt', title: 'Adds what your labelled shelves are missing'}),
       last && !l.length && btn('Same as last time', () => { for (const x of last) cart.set(x.product, x.cartons); env.redraw(); }),
       toggle('Straight to racks', racks, (v) => { racks = v; env.redraw(); }, 'A small fee, no carrying'),
@@ -59,7 +59,7 @@ export function ordersTab(env) {
       const all = owned(), cats = ['all', ...new Set(all.map((p) => p.cat))], gaps = all.filter((p) => env.isLow(p.id)).length;
       if (!cats.includes(cat)) cat = 'all';
       const show = all.filter((p) => (cat === 'all' || p.cat === cat) && has(p.name, q) && (!low || env.isLow(p.id)));
-      return h('div.split', null,
+      return h('div.split.pinned', null,
         h('div.main', null, h('div.tools', null, search(q, (v) => { q = v; env.redraw(); }, 'Search products'),
           cats.length > 2 && h('select', {'aria-label': 'Category', onchange: (e) => { cat = e.target.value; env.redraw(); }}, cats.map((c) => h('option', {key: c, value: c, selected: c === cat}, c === 'all' ? 'All categories' : CATEGORY_NAMES[c]))),
           btn(`Running low (${gaps})`, () => { low = !low; env.redraw(); }, {pressed: low})),
@@ -96,7 +96,7 @@ export function furnitureTab(env) {
       return h('div.main', {style: {display: 'grid', 'grid-template-rows': 'auto minmax(0,1fr)', height: '100%'}},
         h('div.tools', null, seg([['buy', 'Catalogue'], ['mine', `In the shop (${state.furniture.length})`]], view, (v) => { view = v; sure = null; env.redraw(); }, 'Show'),
           view === 'buy' && h('select', {'aria-label': 'Kind', onchange: (e) => { group = e.target.value; env.redraw(); }}, GROUPS.map(([id, n]) => h('option', {key: id, value: id, selected: id === group}, id === 'all' ? 'Every kind' : n)))),
-        h('div.pad', {style: {'padding-top': '.2rem'}}, h('div.stack', null,
+        h('div.pad', null, h('div.stack', null,
           k.length > 0 && h('div.box.stack.tight', null, h('h3', null, 'Kits waiting to be placed'), k.map((c) => h('div.row', {key: c.uid}, env.porthole(c.furn, 'furniture'), h('b.grow', null, FURN[c.furn].name), btn('Place it', () => { const id = c.uid; env.ui.close(); actions.placeFurniture(id); }, {cls: 'go small'})))),
           h('div.tiles', null, view === 'buy' ? list.sort((a, b) => (state.level < a.level) - (state.level < b.level) || a.level - b.level).map(tile) : state.furniture.map(mine)))));
     },

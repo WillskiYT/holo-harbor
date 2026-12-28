@@ -8,6 +8,14 @@ export const GRID = {minX: -2, maxX: 2, minZ: 0, maxZ: 3};              // 20 po
 export const CONCOURSE = {x0: -18, x1: 18, z0: 0, z1: 9};
 export const PAD = {x: 4.6, z: 2.6, w: 3.2, d: 2.4};                    // delivery pad on the concourse
 export const SPAWN = {x: 0, z: 3.2, yaw: 0};                            // yaw 0 looks toward -z (into the shop)
+// Built-in stations that replace menus. They hang on walls nothing else can use, so they exist in every shop and every save.
+//   x, y, z = centre of the face you look at; heading = way it faces (0 = +z); w, h = size of that face
+export const FIXTURES = [
+  {id: 'console', name: 'Station console', x: 2.05, y: 1.45, z: -0.16, heading: Math.PI, w: 1.0, h: 0.62},
+  {id: 'board', name: 'Notice board', x: -2.05, y: 1.5, z: -0.14, heading: Math.PI, w: 1.3, h: 0.9},
+  {id: 'gradebox', name: 'Grading drop box', x: -2.05, y: 1.2, z: 0.3, heading: 0, w: 0.6, h: 0.5},
+];
+export const FIXTURE = Object.fromEntries(FIXTURES.map((f) => [f.id, f]));
 export const TURN = Math.PI / 2;
 
 export const moduleKey = (cx, cz) => `${cx},${cz}`;

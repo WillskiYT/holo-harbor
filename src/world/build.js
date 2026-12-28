@@ -1,13 +1,18 @@
-// Small geometry kit. Everything in the station is assembled from these primitives into single merged meshes.
-// Every vertex carries: position, normal, uv, colour, fx (x = self-lit amount, y = second-tint amount for people).
+// Small geometry kit. Everything in the shop is assembled from these primitives into single merged meshes.
+// Every vertex carries: position, normal, uv (for printed sheets), colour, and fx = surface layer + grain, metalness, roughness, self-lit amount.
 import * as THREE from 'three';
+import {LAYER_NAMES, WHITE} from './material.js';
 
-export const PAL = {
-  ink: '#0d1b2a', night: '#1b2f45', teal: '#1f5563', cream: '#f6efe2', sand: '#e6d3b1', caramel: '#c98a5a', cocoa: '#6e4630',
-  tangerine: '#ff7a3d', mint: '#58d6b0', sun: '#ffc845', berry: '#d6336c', sky: '#7fc4e0', steel: '#8fa3b0', slate: '#4a6072', white: '#ffffff', leaf: '#4fae78', plum: '#6b3263',
+// What things are made of: scan layer, colour, roughness, metalness.
+export const MAT = {
+  oak: ['oak', '#8d6a45', 0.5], walnut: ['walnut', '#4f3728', 0.45], ply: ['plywood', '#9c7d58', 0.65],
+  steel: ['leather', '#1d1e20', 0.52], iron: ['smooth', '#3c3e41', 0.42, 0.85], chrome: ['brushed', '#b4b7ba', 0.3, 1], brass: ['brushed', '#a8874e', 0.32, 1],
+  paint: ['smooth', '#d4d1ca', 0.42], matte: ['leather', '#26282b', 0.7], plastic: ['smooth', '#2a2c30', 0.36], gloss: ['smooth', '#17181a', 0.16],
+  rubber: ['rubber', '#1b1c1e', 0.85], felt: ['fabric', '#23262c', 0.92], hide: ['leather', '#2b2724', 0.55], card: ['cardboard', '#a07d56', 0.82], paper: ['smooth', '#e9e6de', 0.8],
+  concrete: ['concrete', '#7d7c78', 0.5], plaster: ['plaster', '#8b8880', 0.85], carpet: ['carpet', '#3b3d42', 0.95], ceramic: ['smooth', '#c9c4ba', 0.25], leaf: ['leather', '#3f5a2e', 0.5], soil: ['carpet', '#2c211a', 1],
 };
 // Untextured vertices sample this always-white spot, which every atlas (and every atlas cell) keeps free.
-export const WHITE = [0.95, 0.03];
+export {WHITE};
 
 const colorCache = new Map();
 export function rgb(hex) {
@@ -32,12 +37,14 @@ export class Geo {
   _begin(o) {
     _m.multiplyMatrices(this.stack.at(-1), compose(o));
     _n.getNormalMatrix(_m);
-    this._c = rgb(o.c || PAL.cream); this._g = o.glow || 0; this._t = o.tint || 0;
+    const m = MAT[o.m || 'paint']; this._mat = m;
+    this._c = rgb(o.c || m[1]); this._g = o.glow || 0;
+    this._f = [LAYER_NAMES.indexOf(o.layer || m[0]) + (o.grain || 0) * 0.1, o.metal ?? m[3] ?? 0, o.rough ?? m[2]];
   }
   _vert(x, y, z, nx, ny, nz, u = WHITE[0], v = WHITE[1], c = this._c, g = this._g) {
     _v.set(x, y, z).applyMatrix4(_m); this.pos.push(_v.x, _v.y, _v.z);
     _v.set(nx, ny, nz).applyMatrix3(_n).normalize(); this.nor.push(_v.x, _v.y, _v.z);
-    this.uv.push(u, v); this.col.push(c[0], c[1], c[2]); this.fx.push(g, this._t);
+    this.uv.push(u, v); this.col.push(c[0], c[1], c[2]); this.fx.push(this._f[0], this._f[1], this._f[2], g);
     return this.count - 1;
   }
   // Winding follows the vertex normals, so primitives never need to think about it.
@@ -54,7 +61,8 @@ export class Geo {
   // Bevelled box. x, z centre; y = bottom (or centre with mid). Edge vertices keep the face normal, which makes
   // the bevel shade like a soft rounded edge for 44 triangles. tex = {front, back, left, right, top, bottom: [u0,v0,u1,v1]}.
   box(w, h, d, o = {}) {
-    const r = Math.min(o.r ?? 0.018, w / 2, h / 2, d / 2), X = w / 2, Y = h / 2, Z = d / 2;
+    const r = Math.min(o.r ?? 0.003, w / 2, h / 2, d / 2), X = w / 2, Y = h / 2, Z = d / 2;
+    if (o.grain === undefined) o = {...o, grain: h >= w && h >= d ? 1 : d > w ? 2 : 0};
     this._begin(o.mid ? o : {...o, y: (o.y || 0) + Y});
     const tex = o.tex, id = {};
     const faces = [['right', 0, 1], ['left', 0, -1], ['top', 1, 1], ['bottom', 1, -1], ['front', 2, 1], ['back', 2, -1]];
@@ -73,7 +81,7 @@ export class Geo {
     for (const [name, axis, s] of faces) {
       if (o.skip?.includes(name) && r <= 0) continue;
       const v = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
-        const [q, n] = corner(axis, s, a, b), u = uvOf(name, q), i = this._vert(...q, ...n, u[0], u[1], tex?.[name] ? rgb(o.texColor || PAL.white) : undefined);
+        const [q, n] = corner(axis, s, a, b), u = uvOf(name, q), i = this._vert(...q, ...n, u[0], u[1], tex?.[name] ? rgb(o.texColor || '#ffffff') : undefined);
         // Bevels next to a textured face need their own untextured copies.
         const k = tex?.[name] && r > 0 ? this._vert(...q, ...n) : i;
         const sign = [0, 0, 0]; sign[axis] = s; sign[(axis + 1) % 3] = a; sign[(axis + 2) % 3] = b;
@@ -96,7 +104,7 @@ export class Geo {
 
   // Surface of revolution around y. profile = [[radius, y], ...] bottom to top. Corners sharper than `crease` stay crisp.
   lathe(profile, seg = 16, o = {}) {
-    this._begin(o);
+    this._begin({grain: 1, ...o});
     const crease = Math.cos(o.crease ?? 0.9), arc = o.arc ?? Math.PI * 2, from = o.from || 0, k = profile.length, dirs = [];
     for (let i = 0; i < k - 1; i++) {
       const dx = profile[i + 1][0] - profile[i][0], dy = profile[i + 1][1] - profile[i][1], l = Math.hypot(dx, dy) || 1;
@@ -123,7 +131,7 @@ export class Geo {
     return this;
   }
   cyl(r0, r1, h, o = {}) {
-    const b = Math.min(o.r ?? 0.012, h / 2, Math.max(r0, r1) * 0.6), y = o.mid ? -h / 2 : 0;
+    const b = Math.min(o.r ?? 0.003, h / 2, Math.max(r0, r1) * 0.6), y = o.mid ? -h / 2 : 0;
     const p = [];
     if (!o.open) p.push([0, y]);
     if (r0 > 0) { if (b > 0) p.push([Math.max(r0 - b, 0), y], [r0, y + b]); else p.push([r0, y]); }
@@ -176,7 +184,7 @@ export class Geo {
   // Bevelled extrusion of a convex outline [[x, y], ...] along z, centred on z. The workhorse for rounded panels.
   prism(outline, d, o = {}) {
     this._begin(o);
-    const r = o.r ?? 0.015, n = outline.length, Z = d / 2;
+    const r = o.r ?? 0.003, n = outline.length, Z = d / 2;
     let cx = 0, cy = 0;
     for (const p of outline) { cx += p[0] / n; cy += p[1] / n; }
     const nrm = outline.map((p, i) => {
@@ -201,9 +209,9 @@ export class Geo {
     return this;
   }
   // Rounded rectangle standing in the xy plane; y = bottom. rad may be [tl, tr, br, bl].
-  slab(w, h, d, o = {}) { return this.prism(roundRect(w, h, o.rad ?? 0.06, o.seg ?? 4), d, {...o, y: (o.y || 0) + (o.mid ? 0 : h / 2)}); }
+  slab(w, h, d, o = {}) { return this.prism(roundRect(w, h, o.rad ?? 0.01, o.seg ?? 3), d, {...o, y: (o.y || 0) + (o.mid ? 0 : h / 2)}); }
   // Rounded rectangle lying flat (table tops, bases); y = bottom.
-  plate(w, d, h, o = {}) { return this.within({x: o.x, y: (o.y || 0) + h / 2, z: o.z, ry: o.ry}, () => this.prism(roundRect(w, d, o.rad ?? 0.06, o.seg ?? 4), h, {...o, x: 0, y: 0, z: 0, ry: 0, rx: -Math.PI / 2})); }
+  plate(w, d, h, o = {}) { return this.within({x: o.x, y: (o.y || 0) + h / 2, z: o.z, ry: o.ry}, () => this.prism(roundRect(w, d, o.rad ?? 0.01, o.seg ?? 3), h, {...o, x: 0, y: 0, z: 0, ry: 0, rx: -Math.PI / 2})); }
 
   // Two-sided leaf: a tapering strip along points with a soft centre fold. width may be a function of t.
   ribbon(points, width, o = {}) {
@@ -226,14 +234,14 @@ export class Geo {
   // Flat textured rectangle facing +z, centred on x, y.
   quad(w, h, o = {}) {
     this._begin(o);
-    const u = o.uv || [WHITE[0], WHITE[1], WHITE[0], WHITE[1]], c = rgb(o.c || PAL.white), X = w / 2, Y = h / 2;
+    const u = o.uv || [WHITE[0], WHITE[1], WHITE[0], WHITE[1]], c = rgb(o.c || '#ffffff'), X = w / 2, Y = h / 2;
     this._quad(this._vert(-X, -Y, 0, 0, 0, 1, u[0], u[1], c), this._vert(X, -Y, 0, 0, 0, 1, u[2], u[1], c), this._vert(X, Y, 0, 0, 0, 1, u[2], u[3], c), this._vert(-X, Y, 0, 0, 0, 1, u[0], u[3], c));
     return this;
   }
   // Textured or plain ellipse facing +z.
   disc(rx, ry, o = {}) {
     this._begin(o);
-    const n = o.seg || 24, u = o.uv, c = rgb(o.c || PAL.white), at = (x, y) => (u ? [u[0] + (u[2] - u[0]) * (x * 0.5 + 0.5), u[1] + (u[3] - u[1]) * (y * 0.5 + 0.5)] : WHITE);
+    const n = o.seg || 24, u = o.uv, c = rgb(o.c || '#ffffff'), at = (x, y) => (u ? [u[0] + (u[2] - u[0]) * (x * 0.5 + 0.5), u[1] + (u[3] - u[1]) * (y * 0.5 + 0.5)] : WHITE);
     const m = this._vert(0, 0, 0, 0, 0, 1, ...at(0, 0), c), rim = [];
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; rim.push(this._vert(Math.cos(a) * rx, Math.sin(a) * ry, 0, 0, 0, 1, ...at(Math.cos(a), Math.sin(a)), c)); }
     for (let i = 0; i < n; i++) this._tri(m, rim[i], rim[i + 1]);
@@ -250,8 +258,8 @@ export class Geo {
     return this;
   }
   // Subdivided rectangle a + u*(b-a) + v*(c-a) with one normal; uv and brightness come from callbacks.
-  grid(a, b, c, normal, nu, nv, {uv = null, k = null, c: col = PAL.white, glow = 0} = {}) {
-    this._begin({c: col, glow});
+  grid(a, b, c, normal, nu, nv, {uv = null, k = null, ...o} = {}) {
+    this._begin(o);
     const id = [];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu, v = j / nv, p = [0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * u + (c[q] - a[q]) * v), t = uv ? uv(u, v, p) : WHITE, m = k ? k(u, v, p) : 1;
@@ -264,7 +272,7 @@ export class Geo {
   // Multiply colours by fn(x, y, z, nx, ny, nz): used for the baked contact shading.
   shade(fn, from = 0) {
     for (let i = from; i < this.count; i++) {
-      if (this.fx[i * 2] > 0.5) continue;
+      if (this.fx[i * 4 + 3] > 0.5) continue;
       const k = fn(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2], this.nor[i * 3], this.nor[i * 3 + 1], this.nor[i * 3 + 2]);
       this.col[i * 3] *= k; this.col[i * 3 + 1] *= k; this.col[i * 3 + 2] *= k;
     }
@@ -273,13 +281,24 @@ export class Geo {
   build() {
     const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
     g.setAttribute('position', f(this.pos, 3)); g.setAttribute('normal', f(this.nor, 3)); g.setAttribute('uv', f(this.uv, 2));
-    g.setAttribute('color', f(this.col, 3)); g.setAttribute('fx', f(this.fx, 2));
+    g.setAttribute('color', f(this.col, 3)); g.setAttribute('fx', f(this.fx, 4));
     g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
   }
 }
 
+// Cuts big, broad triangles until no edge is longer than `max` metres, so light worked out per corner still falls in pools.
+export function split(geometry, max) {
+  const A = Object.entries(geometry.attributes).map(([k, a]) => ({k, n: a.itemSize, v: Array.from(a.array)})), P = A.find((a) => a.k === 'position').v, mids = new Map(), out = [], idx = geometry.index.array, lim = max * max;
+  const len = (a, b) => (P[a * 3] - P[b * 3]) ** 2 + (P[a * 3 + 1] - P[b * 3 + 1]) ** 2 + (P[a * 3 + 2] - P[b * 3 + 2]) ** 2;
+  const mid = (a, b) => { const key = a < b ? `${a},${b}` : `${b},${a}`; let m = mids.get(key); if (m === undefined) { m = P.length / 3; for (const {n, v} of A) for (let i = 0; i < n; i++) v.push((v[a * n + i] + v[b * n + i]) / 2); mids.set(key, m); } return m; };
+  const cut = (a, b, c) => { const x = len(a, b), y = len(b, c), z = len(c, a), m = Math.max(x, y, z); if (m <= lim) return out.push(a, b, c); if (m === x) { const q = mid(a, b); cut(a, q, c); cut(q, b, c); } else if (m === y) { const q = mid(b, c); cut(a, b, q); cut(a, q, c); } else { const q = mid(c, a); cut(a, b, q); cut(q, b, c); } };
+  const broad = (a, b, c) => { const u = [0, 1, 2].map((k) => P[b * 3 + k] - P[a * 3 + k]), v = [0, 1, 2].map((k) => P[c * 3 + k] - P[a * 3 + k]); return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / Math.sqrt(Math.max(len(a, b), len(b, c), len(c, a), 1e-9)) > 0.3; };
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]]; if (broad(a, b, c)) cut(a, b, c); else out.push(a, b, c); }
+  const g = new THREE.BufferGeometry(); for (const {k, n, v} of A) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(out, 1) : new THREE.Uint16BufferAttribute(out, 1));
+  g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+}
 export function roundRect(w, h, rad, seg = 4) {
   const R = (Array.isArray(rad) ? rad : [rad, rad, rad, rad]).map((r) => Math.max(0.0005, Math.min(r, w / 2 - 0.0005, h / 2 - 0.0005)));
   const out = [], c = [[w / 2 - R[1], h / 2 - R[1], 0, R[1]], [-w / 2 + R[0], h / 2 - R[0], 1, R[0]], [-w / 2 + R[3], -h / 2 + R[3], 2, R[3]], [w / 2 - R[2], -h / 2 + R[2], 3, R[2]]];

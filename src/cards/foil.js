@@ -1,76 +1,89 @@
-// Card meshes. The face shader lays a moving foil pattern over the printed card; each finish has its own.
+// Card meshes. Cards are lit like objects in the hand; film and stamped metal answer to how the card is held.
 import * as THREE from 'three';
 import {drawCard, cardBack, foilMask} from './face.js';
 import {cardInfo} from '../data/cards.js';
 import {CARD_SIZE} from '../data/furniture.js';
 
+const [CW, CH] = CARD_SIZE;
+// uBend curls the card toward the viewer at its sides, uFlex lifts one lower corner the way a thumb does.
 const VERT = `
-varying vec2 vUv; varying vec2 vLean;
-uniform vec2 uTilt;
+varying vec2 vUv; varying vec2 vLean; varying vec3 vN;
+uniform vec2 uTilt; uniform float uBend, uFlex;
 void main() {
-  vUv = uv;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vec3 n = normalize(normalMatrix * normal), v = normalize(-mv.xyz);
-  vLean = uTilt + (n.xy - v.xy) * 1.4;
+  vUv = uv; vec3 p = position; float x = p.x / ${(CW / 2).toFixed(4)}, y = p.y / ${(CH / 2).toFixed(4)};
+  p.z += uBend * x * x * ${CW.toFixed(4)}; float c = max(0.0, x - y * 0.6 - 0.2); p.z += uFlex * c * c * ${CW.toFixed(4)};
+  vec3 nn = normalize(normal + vec3(-(uBend * x * 4.0 + uFlex * c * 4.0), uFlex * c * 1.7, 0.0) * sign(normal.z + 0.0001) * step(0.5, abs(normal.z)));
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vec3 n = normalize(normalMatrix * nn), v = normalize(-mv.xyz);
+  vN = n; vLean = uTilt + (n.xy - v.xy) * 1.4;
   gl_Position = projectionMatrix * mv;
 }`;
+const LIT = `
+varying vec2 vUv; varying vec2 vLean; varying vec3 vN; uniform float uShade;
+float lamp() { return 0.80 + 0.26 * max(0.0, dot(normalize(vN), normalize(vec3(-0.35, 0.62, 0.70)))); }`;
 const FRAG = `
 precision highp float;
-varying vec2 vUv; varying vec2 vLean;
-uniform sampler2D map, uMask; uniform float uTime, uFinish, uGlow, uShade; uniform vec3 uTint;
+${LIT}
+uniform sampler2D map, uMask; uniform float uTime, uFinish, uGlint;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-vec3 hue(float h) { return 0.5 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }
-float glint(vec2 uv, float n, float lean) { vec2 g = uv * vec2(n, n * 1.4), i = floor(g), f = fract(g) - 0.5; float h = hash(i), a = pow(max(0.0, cos((h * 9.0 + lean * (3.0 + h * 5.0)))), 24.0); return a * smoothstep(0.42, 0.0, length(f)) * step(0.62, h); }
+// Colours a grating throws, in the order light really spreads, with dark gaps between orders.
+vec3 grating(float w) { vec3 c = 0.5 + 0.5 * cos(6.28318 * (fract(w) - vec3(0.04, 0.36, 0.66))); c = c * c; return mix(c, vec3(dot(c, vec3(0.34))), 0.34) * vec3(1.0, 0.92, 1.06); }
+float dust(vec2 uv, float n, float lean) { vec2 g = uv * vec2(n, n * 1.4), i = floor(g), f = fract(g) - 0.5; float h = hash(i); f += (vec2(hash(i + 7.1), hash(i + 3.3)) - 0.5) * 0.6; return pow(max(0.0, cos(h * 40.0 + lean * (4.0 + h * 7.0))), 30.0) * smoothstep(0.16, 0.0, length(f)) * step(0.35, h); }
 void main() {
   vec4 base = texture2D(map, vUv);
   if (base.a < 0.5) discard;
-  float m = texture2D(uMask, vUv).r;
-  vec2 l = vLean, p = vUv - vec2(0.5, 0.66); p.y *= 1.4;
-  float r = length(p), a = atan(p.y, p.x), drift = uTime * 0.05, lean = l.x + l.y;
-  vec3 c = base.rgb, add = vec3(0.0);
-  if (uFinish > 4.5) {
-    float cell = noise(vec2(a * 5.7, r * 7.0 - lean * 1.6));
-    add = hue(a * 0.6366 + r * 0.9 - lean * 1.5 + drift + cell * 0.5) * (0.16 + 0.34 * smoothstep(0.35, 0.95, 0.5 + 0.5 * sin(a * 12.0 + lean * 7.0 + cell * 3.0))) + glint(vUv, 20.0, lean + drift) * 0.9;
-  } else if (uFinish > 3.5) {
-    float ring = exp(-pow((r - 0.40 - l.y * 0.10) * 11.0, 2.0)), flare = pow(max(0.0, cos(a - 0.8 - l.x * 2.6)), 6.0);
-    add = mix(vec3(1.0, 0.16, 0.04), vec3(1.0, 0.72, 0.32), flare) * ring * (0.35 + 1.1 * flare) + vec3(1.0, 0.35, 0.12) * pow(max(0.0, 1.0 - abs(vUv.x + vUv.y * 0.6 - 0.8 - lean * 0.9) * 5.0), 2.0) * 0.4;
-  } else if (uFinish > 2.5) {
-    float rays = pow(0.5 + 0.5 * cos(a * 10.0 + lean * 5.0), 3.0), sweep = pow(max(0.0, 1.0 - abs(vUv.x * 0.8 + vUv.y - 0.9 - lean * 1.3) * 3.2), 2.0);
-    add = vec3(1.0, 0.62, 0.14) * rays * 0.34 + vec3(1.0, 0.86, 0.5) * sweep * 0.55;
-  } else if (uFinish > 1.5) {
-    float n = noise(vUv * vec2(4.0, 5.6) + l * 1.6 + drift) * 0.65 + noise(vUv * vec2(9.0, 12.6) - l * 2.4) * 0.35;
-    add = mix(vec3(0.32, 0.12, 0.9), vec3(1.0, 0.3, 0.7), n) * smoothstep(0.38, 0.8, n) * 0.6 + glint(vUv, 15.0, lean * 1.4 + drift) * vec3(0.9, 0.85, 1.0) * 0.9;
-  } else if (uFinish > 0.5) {
-    float band = vUv.x * 1.1 + vUv.y * 0.8 - lean * 1.1;
-    add = hue(band * 1.2) * (0.10 + 0.32 * pow(0.5 + 0.5 * sin(band * 14.0), 3.0)) + pow(max(0.0, 1.0 - abs(band - 0.9) * 3.0), 2.0) * 0.28;
+  vec3 m = texture2D(uMask, vUv).rgb; vec2 l = vLean; float lean = l.x + l.y * 0.8;
+  vec3 c = base.rgb, add = vec3(0.0); float grey = dot(c, vec3(0.3, 0.55, 0.15));
+  if (m.r > 0.02) {
+    if (uFinish > 4.5) {                                                     // cracked-ice film: every shard is tilted its own way
+      vec2 g = vUv * vec2(9.0, 12.6), id = floor(g), best = vec2(9.0); float bid = 0.0;
+      for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 o = id + vec2(x, y), q = o + vec2(hash(o), hash(o + 5.7)) - g; float d = dot(q, q); if (d < best.x) { best.y = best.x; best.x = d; bid = hash(o + 2.3); } else if (d < best.y) best.y = d; }
+      float edge = smoothstep(0.0, 0.05, best.y - best.x);
+      add = grating(bid * 3.0 + lean * (1.6 + bid) + dot(vUv, vec2(cos(bid * 6.3), sin(bid * 6.3))) * 2.4) * (0.03 + 0.25 * pow(0.5 + 0.5 * cos(bid * 17.0 + lean * 7.0), 4.0)) + (1.0 - edge) * 0.05;
+    } else if (uFinish > 3.5) {
+      float s = vUv.x * 0.8 + vUv.y - 0.95 - lean * 1.2; add = vec3(1.0, 0.34, 0.14) * exp(-s * s * 26.0) * 0.35;
+    } else {                                                                 // straight film: fine vertical grain and broad moving bands
+      float w = vUv.x * 1.15 + vUv.y * 0.55 - lean * 1.35 + (noise(vUv * vec2(3.0, 5.0)) - 0.5) * 0.18, b = exp(-pow((fract(w * 0.8) - 0.5) * 3.4, 2.0)), grain = 0.86 + 0.14 * hash(floor(vUv * vec2(260.0, 20.0)));
+      add = grating(w * 1.5) * (0.05 + 0.46 * b) * grain + vec3(0.9, 0.95, 1.0) * pow(b, 6.0) * 0.10;
+    }
+    c += add * m.r * (0.30 + 0.70 * (1.0 - grey));
   }
-  c += add * m * (0.35 + 0.65 * (1.0 - c));
-  float gloss = pow(max(0.0, 1.0 - abs(vUv.x * 0.7 + vUv.y - 0.85 - l.x * 1.1 + l.y * 0.8) * 2.6), 3.0);
-  c += gloss * 0.07;
-  c = mix(c, uTint, uGlow);
-  gl_FragColor = vec4(c * uShade, 1.0);
+  if (m.b > 0.02) c += dust(vUv, 46.0, lean) * m.b * vec3(0.95, 0.92, 1.0) * 1.3 + dust(vUv + 0.37, 26.0, lean * 1.3) * m.b * vec3(0.75, 0.7, 1.0) * 0.8;
+  if (m.g > 0.15) {                                                          // pressed metal mirrors the room: dark, then a hard bright bar
+    float s = vUv.x * 0.7 - vUv.y * 0.9 + l.x * 1.5 - l.y * 1.8, bar = pow(0.5 + 0.5 * cos(s * 7.0), 10.0) + 0.55 * pow(0.5 + 0.5 * cos(s * 7.0 + 2.2), 26.0);
+    vec3 metal = uFinish > 3.5 ? vec3(0.86, 0.46, 0.30) : uFinish > 2.5 ? vec3(0.92, 0.70, 0.34) : vec3(0.80, 0.81, 0.86);
+    c = mix(c, metal * (0.42 + 0.35 * noise(vUv * 60.0)) + metal * bar * 0.9 + pow(bar, 3.0) * 0.35, min(1.0, m.g * 0.85));
+  }
+  // clear coat: one long window reflection, and a single glint that crosses after a good reveal
+  float gloss = vUv.x * 0.7 + vUv.y - 0.95 - l.x * 1.3 + l.y * 1.0; c += exp(-gloss * gloss * 40.0) * 0.055 + exp(-pow(gloss + 0.13, 2.0) * 900.0) * 0.03;
+  float g2 = (vUv.x * 0.55 + vUv.y - uGlint * 2.6 + 0.55); c += (0.35 + c) * exp(-g2 * g2 * 90.0) * 0.55 * step(0.001, uGlint) * step(uGlint, 0.999);
+  gl_FragColor = vec4(c * lamp() * uShade, 1.0);
+  #include <colorspace_fragment>
+}`;
+const PLAIN = `
+precision highp float;
+${LIT}
+uniform sampler2D map; uniform vec3 uFlat; uniform float uRim;
+void main() { vec4 t = uRim > 0.5 ? vec4(uFlat, 1.0) : texture2D(map, vUv); if (t.a < 0.5) discard; gl_FragColor = vec4(t.rgb * lamp() * uShade, 1.0);
   #include <colorspace_fragment>
 }`;
 
-const R = 0.056;                                                             // corner radius as a share of the width
-let geometry = null, back = null, edge = null;
+let geometry = null, backMap = null;
 export const BACK_W = 512;
-// One card: front, back and rim as three groups, 0.13 x 0.182 metres, facing +z.
+// One card: front, back and rim as three groups, 0.13 x 0.182 metres, facing +z. Corners are cut by the printed picture's alpha.
 export function cardGeometry() {
   if (geometry) return geometry;
-  const [w, h] = CARD_SIZE, r = w * R, s = new THREE.Shape(), x = w / 2, y = h / 2, t = 0.0009;
-  s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
-  const face = new THREE.ShapeGeometry(s, 5), pos = face.attributes.position, n = pos.count, idx = face.index.array, rim = s.getPoints(5).slice(0, -1), P = [], N = [], U = [], I = [];
-  for (const side of [1, -1]) for (let i = 0; i < n; i++) { const a = pos.getX(i), b = pos.getY(i); P.push(a, b, side * t / 2); N.push(0, 0, side); U.push(side * a / w + 0.5, b / h + 0.5); }
-  for (let i = 0; i < idx.length; i += 3) I.push(idx[i], idx[i + 1], idx[i + 2]);
-  for (let i = 0; i < idx.length; i += 3) I.push(idx[i] + n, idx[i + 2] + n, idx[i + 1] + n);
-  const e = P.length / 3; for (const p of rim) for (const side of [1, -1]) { P.push(p.x, p.y, side * t / 2); N.push(p.x, p.y, 0); U.push(0, 0); }
-  for (let i = 0; i < rim.length; i++) { const a = e + i * 2, b = e + ((i + 1) % rim.length) * 2; I.push(a, a + 1, b, b, a + 1, b + 1); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
-  g.addGroup(0, idx.length, 0); g.addGroup(idx.length, idx.length, 1); g.addGroup(idx.length * 2, rim.length * 6, 2);
-  face.dispose();
+  const nx = 12, ny = 12, t = 0.0007, P = [], N = [], U = [], I = [], add = (x, y, z, n, u) => { P.push(x, y, z); N.push(...n); U.push(...u); };
+  for (const s of [1, -1]) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) add((i / nx - 0.5) * CW, (j / ny - 0.5) * CH, s * t / 2, [0, 0, s], [s > 0 ? i / nx : 1 - i / nx, j / ny]);
+  const n = (nx + 1) * (ny + 1); for (const s of [0, 1]) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = s * n + j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; I.push(...(s ? [a, c, b, b, c, d] : [a, b, c, b, d, c])); }
+  const face = nx * ny * 6, e = P.length / 3, r = CW * 0.028, rim = [];
+  for (const [cx, cy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let q = 0; q <= 3; q++) { const a = (a0 + q / 3) * Math.PI / 2; rim.push([cx * (CW / 2 - r) + Math.cos(a) * r, cy * (CH / 2 - r) + Math.sin(a) * r]); }
+  const loop = rim.flatMap((p, i) => { const q = rim[(i + 1) % rim.length], long = Math.hypot(q[0] - p[0], q[1] - p[1]) > r * 2; return long ? Array.from({length: 8}, (_, k) => [p[0] + (q[0] - p[0]) * k / 8, p[1] + (q[1] - p[1]) * k / 8]) : [p]; });
+  for (const p of loop) for (const s of [1, -1]) add(p[0], p[1], s * t / 2, [p[0] / CW, p[1] / CH, 0], [0, 0]);
+  for (let i = 0; i < loop.length; i++) { const a = e + i * 2, b = e + ((i + 1) % loop.length) * 2; I.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  g.addGroup(0, face, 0); g.addGroup(face, face, 1); g.addGroup(face * 2, loop.length * 6, 2);
   return geometry = g;
 }
 export function canvasTexture(canvas, sharp = true) {
@@ -81,18 +94,17 @@ const clock = {value: 0};
 export const tickFoil = (dt) => { clock.value += dt; };
 
 export function makeCardMesh(key, {grade = null, w = 768} = {}) {
-  back ||= new THREE.MeshBasicMaterial({map: canvasTexture(cardBack(BACK_W)), toneMapped: false}); edge ||= new THREE.MeshBasicMaterial({color: '#e9dfcc', side: THREE.DoubleSide, toneMapped: false});
-  const finish = cardInfo(key).finish, map = canvasTexture(drawCard(key, {w, grade})), mask = canvasTexture(foilMask(key), false);
-  const front = new THREE.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: FRAG, toneMapped: false,
-    uniforms: {map: {value: map}, uMask: {value: mask}, uTime: clock, uFinish: {value: grade ? 0 : finish}, uTilt: {value: new THREE.Vector2()}, uGlow: {value: 0}, uShade: {value: 1}, uTint: {value: new THREE.Color('#fff4d6')}},
-  });
-  const mesh = new THREE.Mesh(cardGeometry(), [front, back, edge]);
-  // On its own the shimmer clock still runs; pack opening drives it directly.
-  mesh.onBeforeRender = () => { const now = performance.now(); if (now - (mesh.userData.seen || 0) > 0) clock.value = Math.max(clock.value, now / 1000); mesh.userData.seen = now; };
-  mesh.userData.key = key;
-  mesh.userData.setTilt = (x, y) => { front.uniforms.uTilt.value.set(x, y); };
-  mesh.userData.front = front;
-  mesh.userData.dispose = () => { map.dispose(); mask.dispose(); front.dispose(); };   // geometry, back and rim are shared
+  backMap ||= canvasTexture(cardBack(BACK_W));
+  const finish = grade ? 0 : cardInfo(key).finish, map = canvasTexture(drawCard(key, {w, grade})), mask = canvasTexture(foilMask(key, 256, grade ? w * 0.76 : w), false), dark = finish > 1;
+  const own = {uTilt: {value: new THREE.Vector2()}, uBend: {value: 0}, uFlex: {value: 0}, uShade: {value: 1}}, make = (fragmentShader, more, extra = {}) => new THREE.ShaderMaterial({vertexShader: VERT, fragmentShader, toneMapped: false, uniforms: {...own, ...more}, ...extra});
+  const front = make(FRAG, {map: {value: map}, uMask: {value: mask}, uTime: clock, uFinish: {value: finish}, uGlint: {value: 0}});
+  const back = make(PLAIN, {map: {value: backMap}, uFlat: {value: new THREE.Color()}, uRim: {value: 0}}), rim = make(PLAIN, {map: {value: backMap}, uFlat: {value: new THREE.Color(grade ? '#dfe6e8' : dark ? '#2b2724' : '#cfc6b4')}, uRim: {value: 1}}, {side: THREE.DoubleSide});
+  const mesh = new THREE.Mesh(cardGeometry(), [front, back, rim]);
+  mesh.userData.key = key; mesh.userData.front = front;
+  mesh.userData.setTilt = (x, y) => { own.uTilt.value.set(x, y); };
+  mesh.userData.setBend = (bend, flex = 0) => { own.uBend.value = bend; own.uFlex.value = flex; };
+  mesh.userData.setGlint = (t) => { front.uniforms.uGlint.value = t; };
+  mesh.userData.setShade = (v) => { own.uShade.value = v; };
+  mesh.userData.dispose = () => { map.dispose(); mask.dispose(); front.dispose(); back.dispose(); rim.dispose(); };   // geometry and back picture are shared
   return mesh;
 }

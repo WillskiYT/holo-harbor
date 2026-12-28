@@ -1,40 +1,42 @@
-// Shop finishes: wall coverings, floors and trim. Node-safe data; textures are painted in src/world/art.js.
+// Shop finishes: wall coverings, floors and metalwork. Node-safe data; src/world/station.js builds each one.
+// The ids are older than the finishes they now name. They stay as they are so existing saves keep loading.
 //   slot     'wall' | 'floor' | 'trim'
-//   colors   wall/floor: [base, second, line]; trim: [main, light]
-//   pattern  painter used for the tile (walls and floors only)
+//   colors   wall/floor: [main, second, joint or accent]; trim: [main, light]
+//   pattern  how it is built: wall 'paint' 'twotone' 'concrete' 'tile' 'slat' 'felt' 'panel' 'inlay'; floor 'slab' 'carpet' 'checker'
+//            'planks' 'terrazzo' 'rubber' 'parquet' 'inlay' 'marble'; trim 'steel' 'raw' 'metal' 'enamel' 'oak'
 //   cost     cents, level = shop level that unlocks it, appeal = small one-off bonus while in use
 const S = [];
-const add = (slot) => (id, name, cost, level, colors, pattern = 'flat', appeal = 0) => S.push({id, slot, name, cost, level, colors, pattern, appeal});
+const add = (slot) => (id, name, cost, level, colors, pattern, appeal = 0) => S.push({id, slot, name, cost, level, colors, pattern, appeal});
 const wall = add('wall'), floor = add('floor'), trim = add('trim');
 
-wall('cream',      'Warm hull',        0,       1, ['#f6efe2', '#eadfca', '#d9c9ac'], 'panel');
-wall('seafoam',    'Seafoam panels',   24000,   3, ['#cfeadd', '#b5dccb', '#8cc3ad'], 'panel', 1);
-wall('apricot',    'Apricot stripe',   36000,   6, ['#ffdcc0', '#ffcaa1', '#f0ad7d'], 'stripe', 1);
-wall('dusk',       'Dusk scallop',     58000,   9, ['#c9c3ea', '#b5ade0', '#9187c9'], 'scallop', 2);
-wall('tideglass',  'Tideglass',        82000,  12, ['#a9d6e8', '#8cc5de', '#5f9fc0'], 'wave', 2);
-wall('kelp',       'Kelp slats',       110000, 15, ['#5f9a86', '#528975', '#3b6a5a'], 'slat', 2);
-wall('plumfelt',   'Plum felt',        150000, 19, ['#8b4a77', '#7c3f6a', '#5f2c50'], 'dot', 3);
-wall('starmap',    'Starmap',          230000, 24, ['#1d3557', '#27466f', '#f6d58a'], 'chart', 4);
-wall('goldleaf',   'Sunline gold',     420000, 30, ['#f3cf7a', '#e9bd5a', '#b98b2f'], 'ray', 5);
+wall('cream',      'Charcoal paint',   0,       1, ['#4a4a49', '#3a3a3a', '#262626'], 'paint');
+wall('seafoam',    'Deep green paint', 24000,   3, ['#3b4a41', '#2c3932', '#1d2521'], 'twotone', 1);
+wall('apricot',    'Bare concrete',    36000,   6, ['#87847d', '#7a7770', '#4b4945'], 'concrete', 1);
+wall('dusk',       'Ink blue paint',   58000,   9, ['#36424f', '#28323d', '#1a2129'], 'twotone', 2);
+wall('tideglass',  'Glazed tile',      82000,  12, ['#54686b', '#465a5e', '#23292b'], 'tile', 2);
+wall('kelp',       'Oak slats',        110000, 15, ['#93704b', '#7f5f3e', '#1c1a18'], 'slat', 2);
+wall('plumfelt',   'Acoustic felt',    150000, 19, ['#4a3a42', '#41333a', '#241c20'], 'felt', 3);
+wall('starmap',    'Walnut panels',    230000, 24, ['#5a402e', '#4e3727', '#1d1511'], 'panel', 4);
+wall('goldleaf',   'Black and brass',  420000, 30, ['#222325', '#1c1d1f', '#a8874e'], 'inlay', 5);
 
-floor('dockplate', 'Dock plate',       0,       1, ['#8fa3b0', '#8398a6', '#6c8190'], 'plate');
-floor('corkdeck',  'Cork deck',        22000,   3, ['#d9a673', '#cf9a66', '#b27f4e'], 'cork', 1);
-floor('mintcheck', 'Mint check',       38000,   6, ['#eaf5ec', '#9fd8c0', '#7fc0a6'], 'check', 1);
-floor('planks',    'Harbor planks',    60000,   9, ['#b9764a', '#a96840', '#84502f'], 'plank', 2);
-floor('terrazzo',  'Moon terrazzo',    90000,  12, ['#eee6dc', '#d6cabb', '#ff9a6b'], 'terrazzo', 2);
-floor('hextile',   'Hex tile',         125000, 16, ['#4d7f95', '#417187', '#2f5669'], 'hex', 2);
-floor('sunburst',  'Sunburst parquet', 185000, 21, ['#e0a04c', '#cc8638', '#a3662a'], 'fan', 3);
-floor('nightdeck', 'Night deck',       260000, 26, ['#24405c', '#1e3650', '#ffc845'], 'inlay', 4);
-floor('coral',     'Coral lacquer',    380000, 30, ['#ec7f6d', '#e06c5c', '#ffd8c2'], 'wave', 5);
+floor('dockplate', 'Sealed concrete',  0,       1, ['#75736e', '#6d6b66', '#3f3e3b'], 'slab');
+floor('corkdeck',  'Carpet tile',      22000,   3, ['#4a4c50', '#424448', '#333538'], 'carpet', 1);
+floor('mintcheck', 'Checker tile',     38000,   6, ['#8d8a83', '#2a2a2a', '#1b1b1b'], 'checker', 1);
+floor('planks',    'Oak planks',       60000,   9, ['#97714a', '#8a6641', '#4b3724'], 'planks', 2);
+floor('terrazzo',  'Pale terrazzo',    90000,  12, ['#b5b0a6', '#a8a398', '#8c7a55'], 'terrazzo', 2);
+floor('hextile',   'Studded rubber',   125000, 16, ['#3a3c3f', '#333538', '#222325'], 'rubber', 2);
+floor('sunburst',  'Walnut parquet',   185000, 21, ['#6d4e37', '#5e4330', '#2f2119'], 'parquet', 3);
+floor('nightdeck', 'Slate and brass',  260000, 26, ['#3d3f42', '#36383b', '#a8874e'], 'inlay', 4);
+floor('coral',     'Black marble',     380000, 30, ['#2a2b2d', '#222325', '#4b4c4e'], 'marble', 5);
 
-trim('tangerine',  'Tangerine',        0,       1, ['#ff7a3d', '#ffa677']);
-trim('mint',       'Mint',             12000,   2, ['#58d6b0', '#96e8cf']);
-trim('sun',        'Sun',              16000,   5, ['#ffc845', '#ffde8f']);
-trim('berry',      'Berry',            22000,   8, ['#d6336c', '#ec7aa1']);
-trim('lagoon',     'Lagoon',           30000,  11, ['#2f8fb0', '#74bdd4'], 'flat', 1);
-trim('orchid',     'Orchid',           42000,  14, ['#9a63c9', '#c39ae3'], 'flat', 1);
-trim('graphite',   'Graphite',         60000,  18, ['#3b4a5a', '#6a7c8d'], 'flat', 1);
-trim('pearl',      'Pearl',            90000,  23, ['#fbf4e8', '#ffffff'], 'flat', 2);
+trim('tangerine',  'Black steel',      0,       1, ['#1d1e20', '#3a3c3f'], 'steel');
+trim('mint',       'Brushed steel',    12000,   2, ['#a5a8ab', '#c4c7ca'], 'raw');
+trim('sun',        'Aged brass',       16000,   5, ['#9d7f4b', '#c2a266'], 'metal');
+trim('berry',      'Oxblood enamel',   22000,   8, ['#54211d', '#7a3730'], 'enamel');
+trim('lagoon',     'Navy enamel',      30000,  11, ['#22344a', '#3b5270'], 'enamel', 1);
+trim('orchid',     'Dark bronze',      42000,  14, ['#5a4632', '#7d6549'], 'metal', 1);
+trim('graphite',   'Graphite',         60000,  18, ['#4a4c50', '#6a6d72'], 'raw', 1);
+trim('pearl',      'Solid oak',        90000,  23, ['#8d6a45', '#ab8860'], 'oak', 2);
 
 export const STYLES = S;
 export const STYLE = Object.fromEntries(S.map((s) => [s.id, s]));

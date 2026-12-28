@@ -35,18 +35,19 @@ export const range = (value, set, {min, max, step = 1, label, text, commit}) => 
 export const none = (name, title, text, extra) => h('div.none', null, ic(name, 2.6), h('b', null, title), text && h('span', null, text), extra);
 export const search = (value, set, label = 'Search') => h('input', {type: 'search', placeholder: label, 'aria-label': label, value, oninput: (e) => set(e.target.value)});
 export const has = (text, q) => !q || text.toLowerCase().includes(q.trim().toLowerCase());
-export const keycap = (k) => (k === 'LMB' || k === 'RMB'
-  ? h('span.key.mouse', {html: icon(k === 'LMB' ? 'mouseL' : 'mouseR', 1.6), 'aria-label': k === 'LMB' ? 'Left mouse button' : 'Right mouse button'})
+const MOUSE = {LMB: ['mouseL', 'Left mouse button'], RMB: ['mouseR', 'Right mouse button'], Wheel: ['wheel', 'Mouse wheel']};
+export const keycap = (k) => (MOUSE[k]
+  ? h('span.key.mouse', {html: icon(MOUSE[k][0], 1.6), role: 'img', 'aria-label': MOUSE[k][1]})
   : h('span.key', null, k));
 
 // A line of numbers as SVG. Only numbers go into the markup.
-export function spark(values, {color = '#0d1b2a', fill = true, w = 100, hgt = 32} = {}) {
+export function spark(values, {color = '#b9bdbf', fill = true, w = 100, hgt = 32} = {}) {
   const v = values.filter(Number.isFinite);
   if (v.length < 2) return h('span.sm.mut', null, 'New');
   const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
   const pts = v.map((y, i) => `${(i / (v.length - 1) * w).toFixed(1)} ${(hgt - 3 - (y - lo) / span * (hgt - 6)).toFixed(1)}`);
   return h('span', {style: {display: 'block', height: `${hgt / 16}rem`}, html: `<svg class="spark" viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none" aria-hidden="true">${
-    fill ? `<path d="M0 ${hgt}L${pts.join('L')}L${w} ${hgt}z" fill="${color}" opacity=".14"/>` : ''}<path d="M${pts.join('L')}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`});
+    fill ? `<path d="M0 ${hgt}L${pts.join('L')}L${w} ${hgt}z" fill="${color}" opacity=".1"/>` : ''}<path d="M${pts.join('L')}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`});
 }
 export const trend = (now, before) => {
   const d = before ? (now - before) / before * 100 : 0, up = d > 0.5, down = d < -0.5;

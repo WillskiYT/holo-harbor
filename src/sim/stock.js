@@ -270,6 +270,7 @@ export function installStock(S) {
       if (s?.product !== c.product) f.slots[slot] = {product: c.product, qty: 0};
       c.qty -= put;
       S.slotDelta(f, slot, put);
+      S.touch(`${uid}:${slot}`);
       S.ensurePrice(c.product);
       S.stat('stocked', put);
       if (!c.qty && c.where === 'floor') S.removeCarton(c); else cartonChanged(c);

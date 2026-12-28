@@ -4,6 +4,7 @@ import {FURN} from '../data/furniture.js';
 import {PRODUCT} from '../data/products.js';
 import * as L from '../core/layout.js';
 import {fmt} from '../core/money.js';
+import {tidyPrice} from './market.js';
 
 const speed = (lvl) => 1 + 0.3 * (lvl - 1);                              // one star to the next is easy to see
 const TASK_NAME = Object.fromEntries(TASKS.map((t) => [t.id, t.name]));
@@ -13,11 +14,14 @@ export function installCrew(S) {
   const entry = (id) => state.crew.find((c) => c.id === id);
   const person = (id) => run.crew.find((c) => c.id === id);
   const name = (id) => PRODUCT[id].name;
-  const skill = (p, k) => entry(p.id).skills[k];
+  const boosted = (e) => e.boostDay === state.day;                        // a bonus paid this morning lifts the whole shift
+  const skill = (p, k) => entry(p.id).skills[k] + (boosted(entry(p.id)) ? 1 : 0);
+  const setPace = (p) => { p.pace = CREW_BY_ID[p.id].pace * 1.15 * (boosted(entry(p.id)) ? 1.15 : 1); };
 
   S.spawnCrew = (e, inside) => {
     const d = CREW_BY_ID[e.id], at = (inside ? nav.nearest(-0.5 + run.crew.length * 0.4, -2, 3) : null) || nav.nearest(-3 - run.crew.length * 0.8, 3.4, 3);
     run.crew.push(S.makePerson({id: e.id, kind: 'crew', name: d.name, look: d.look, x: at.x, z: at.z, pace: d.pace * 1.15, carry: d.carry, job: null, till: null, hauls: [], idle: null, status: 'Starting the shift', wait: 0}));
+    setPace(run.crew[run.crew.length - 1]);
   };
   const carrying = (p) => (state.carry[p.id] ||= []);
   const setIdle = (p, why) => { p.idle = why; p.status = why; p.anim = 'idle'; p.speed = 0; p.do = 'idle'; p.wait = 1; };
@@ -25,7 +29,7 @@ export function installCrew(S) {
   const learn = (p, k, n) => {
     const e = entry(p.id);
     if (e.skills[k] >= MAX_SKILL) return;
-    if ((e.xp[k] = (e.xp[k] || 0) + n) < 140 * e.skills[k] ** 1.8) return;
+    if ((e.xp[k] = (e.xp[k] || 0) + n * (boosted(e) ? 2 : 1)) < 140 * e.skills[k] ** 1.8) return;
     e.xp[k] = 0; e.skills[k]++;
     bus.emit('crew:level', {id: p.id, skill: k, level: e.skills[k]});
   };
@@ -102,6 +106,8 @@ export function installCrew(S) {
       }
       j.fills.shift();
     }
+    const bot = j.type === 'feed' && carrying(p).length && S.furn(j.uid), at = bot && S.spot(bot, 1);
+    if (at) return S.goTo(p, at, 'feed', bot.rot * L.TURN + Math.PI);
     S.crewDrop(p);
   }
   function findHaul(p) {
@@ -129,6 +135,28 @@ export function installCrew(S) {
       j.drops.shift();
     }
     S.crewDrop(p);
+  }
+  // Packs for the machine come from cartons only, and one carton always stays back for the shelves.
+  function findFeed(p) {
+    let machines = 0, why = 'Put a carton in the machine first, so they know what to load';
+    for (const f of state.furniture) {
+      if (f.type !== 'packbot') continue;
+      machines++;
+      const id = f.extra.feed, room = FURN.packbot.hopper - f.extra.queue.reduce((n, q) => n + q.qty, 0);
+      if (!id) continue;
+      if (room < FURN.packbot.hopper / 2) { why = 'The machine has plenty to do'; continue; }
+      const list = state.cartons.filter((c) => free(c) && c.product === id && cartonSpot(c)).sort((a, b) => a.qty - b.qty);
+      let left = Math.min(room, p.carry * PRODUCT[id].carton, list.reduce((n, c) => n + c.qty, 0) - PRODUCT[id].carton);
+      if (left < 1) { why = `Too little ${name(id)} in stock for the machine`; continue; }
+      if (!S.spot(f, 1) || taken(p, `m${f.uid}`)) { why = 'Someone is already on it'; continue; }
+      const takes = [];
+      for (const c of list) { if (left < 1) break; const n = Math.min(left, c.qty); takes.push({carton: c.uid, qty: n}); left -= n; }
+      p.job = {type: 'feed', uid: f.uid, takes, fills: [], claims: [`m${f.uid}`]};
+      busy(p, 'Feeding the pack machine');
+      nextStock(p);
+      return null;
+    }
+    return machines ? why : 'No pack machine to feed';
   }
   function pickCard() {
     const r = state.cardRefill, shown = {};
@@ -190,6 +218,7 @@ export function installCrew(S) {
     checkout: findTill,
     stock: (p) => { const a = findStock(p); if (!a) return null; const b = findHaul(p); return b ? (b === 'Nothing to put away' || !a.startsWith('Every') ? a : b) : null; },
     cards: findCards,
+    packs: findFeed,
     clean: findDust,
     auto: (p) => {
       if (state.phase === 'open' && !findTill(p, true)) return null;
@@ -200,6 +229,14 @@ export function installCrew(S) {
     },
     rest: () => 'Day off',
   };
+
+  // A second job fills the gaps in the first one. Someone on the counter goes back as soon as there is a line.
+  function findWork(p) {
+    const e = entry(p.id), first = finders[e.task] || finders.auto;
+    if (!e.second) return first(p);
+    const why = e.task === 'checkout' ? findTill(p, true) : first(p);
+    return why && finders[e.second](p) && (e.task === 'checkout' ? findTill(p) : why);
+  }
 
   // Doing it ---------------------------------------------------------------------------------------
   const arrive = {
@@ -215,6 +252,18 @@ export function installCrew(S) {
       work(p, 0.9 / speed(skill(p, 'stock')), 'reach', nextStock);
     },
     fill(p) { work(p, 0.3, 'reach', fillOne); },
+    feed(p) {
+      const f = S.furn(p.job.uid), load = carrying(p);
+      let room = f ? FURN.packbot.hopper - f.extra.queue.reduce((n, q) => n + q.qty, 0) : 0;
+      for (const s of load) {
+        const n = Math.min(room, s.qty), q = f?.extra.queue.find((o) => o.product === s.product);
+        if (n < 1) continue;
+        if (q) q.qty += n; else f.extra.queue.push({product: s.product, qty: n});
+        s.qty -= n; room -= n;
+        learn(p, 'stock', 2);
+      }
+      work(p, 1.2 / speed(skill(p, 'stock')), 'reach', S.crewDrop);       // whatever did not fit goes back into a carton
+    },
     lift(p) {
       const c = S.carton(p.job.picks.shift());
       if (c?.where === 'floor') { c.where = 'held'; c.by = p.id; p.hauls.push(c.uid); bus.emit('carton:change', {uid: c.uid}); }
@@ -252,7 +301,7 @@ export function installCrew(S) {
     const f = S.furn(p.job.uid), slot = f ? f.cards.findIndex((c) => !c) : -1, pick = state.cardRefill && slot >= 0 && pickCard();
     if (!pick) return S.crewDrop(p);
     S.dropCard(pick.key);
-    f.cards[slot] = {key: pick.key, grade: null, uid: null, price: Math.max(1, S.roundPrice(pick.value * (1 + state.cardRefill.markup / 100), pick.value >= 400 ? 'quarter' : 'none'))};
+    f.cards[slot] = {key: pick.key, grade: null, uid: null, price: tidyPrice(pick.value * (1 + state.cardRefill.markup / 100))};
     bus.emit('cardslot', {uid: f.uid, slot});
     if (FURN[f.type].appeal) S.refreshAppeal();
     learn(p, 'cards', 4);
@@ -266,7 +315,7 @@ export function installCrew(S) {
     if (!c.customerId) {
       p.anim = 'idle'; p.idle = c.queue.length ? null : 'Nobody in line'; p.status = p.idle || 'Next, please';
       p.lull += c.queue.length ? 0 : dt;
-      if (entry(p.id).task === 'auto' && p.lull > 9) S.crewDrop(p);
+      if ((entry(p.id).task === 'auto' || entry(p.id).second) && p.lull > 9) S.crewDrop(p);
       return;
     }
     p.lull = 0; busy(p, 'Serving at the counter');
@@ -291,7 +340,7 @@ export function installCrew(S) {
         if (!d) { learn(p, 'clean', 6); S.crewDrop(p); continue; }
         S.cleanAt(d.x, d.z, dt * speed(skill(p, 'clean')) * 0.7, 0.5);
       } else if ((p.wait -= dt) <= 0) {
-        const why = (finders[entry(p.id).task] || finders.auto)(p);
+        const why = findWork(p);
         if (why) { setIdle(p, why); if (entry(p.id).task === 'rest' && !p.bubble) { p.bubble = {icon: 'rest', text: why}; p.sayT = 6; } }
       }
     }
@@ -309,7 +358,7 @@ export function installCrew(S) {
   S.wageFor = (e) => (e.task === 'rest' && !e.worked ? 0 : CREW_BY_ID[e.id].wage);
 
   Object.assign(sim, {
-    crewList: () => CREW.map((d) => { const e = entry(d.id), p = person(d.id); return {...d, hired: !!e, task: e?.task || null, skills: e?.skills || d.skills, xp: e?.xp || {}, status: p?.status || null, idle: p?.idle || null, trainCost: e ? trainCost(e) : null}; }),
+    crewList: () => CREW.map((d) => { const e = entry(d.id), p = person(d.id); return {...d, hired: !!e, task: e?.task || null, second: e?.second || null, boosted: !!e && boosted(e), boostCost: Math.round(d.wage / 2), skills: e?.skills || d.skills, xp: e?.xp || {}, status: p?.status || null, idle: p?.idle || null, trainCost: e ? trainCost(e) : null}; }),
     hire(id) {
       const d = CREW_BY_ID[id];
       if (!d) return no('No such person');
@@ -334,14 +383,32 @@ export function installCrew(S) {
       state.crew.splice(state.crew.indexOf(e), 1);
       return yes();
     },
-    assign(id, task) {
+    // second: what to do when the first job has nothing left. Leave it out to keep it, pass null for none.
+    assign(id, task, second) {
       const e = entry(id), p = person(id);
       if (!e) return no('They do not work here');
       if (!TASK_NAME[task]) return no('No such job');
+      if (second && (!TASK_NAME[second] || second === 'auto' || second === 'rest')) return no('That cannot be a second job');
+      if (second !== undefined) e.second = second;
+      if (['auto', 'rest', e.second].includes(task)) e.second = null;    // judgement already covers everything
       if (e.task === task) return yes();
       e.task = task;
       if (p) { S.crewDrop(p); p.status = TASK_NAME[task]; }
       return yes();
+    },
+    // A cash bonus for one day: quicker hands and feet, and lessons sink in twice as fast.
+    boost(id) {
+      const e = entry(id), p = person(id);
+      if (!e) return no('They do not work here');
+      if (state.phase === 'report') return no('Wait for the next morning');
+      if (e.task === 'rest') return no('They have the day off');
+      if (boosted(e)) return no('They already had a bonus today');
+      const cost = Math.round(CREW_BY_ID[id].wage / 2);
+      if (!S.spend(cost, 'crew')) return no(`A bonus costs ${fmt(cost)}`);
+      e.boostDay = state.day;
+      if (p) setPace(p);
+      S.stat('boosts');
+      return yes({cost});
     },
     train(id, k) {
       const e = entry(id);

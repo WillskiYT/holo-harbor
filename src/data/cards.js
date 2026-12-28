@@ -1,4 +1,4 @@
-// Every Driftling: 48 evolution lines of three phases, 144 creatures, six finishes each. Node-safe: no DOM, no three.js.
+// Every Far Survey creature: 48 evolution lines of three phases, 144 creatures, six finishes each. Node-safe: no DOM, no three.js.
 // Species order and ids are frozen, because saves store card keys. Odds, values and duel stats are tunable.
 import {createRng, hash} from '../core/rng.js';
 import {SETS, SET} from './sets.js';
@@ -6,12 +6,12 @@ import {PRODUCT} from './products.js';
 import {ABILITIES} from '../duel/rules.js';
 
 export const ELEMENTS = [
-  {id: 'flare', name: 'Flare', color: '#ff6a3d'},
-  {id: 'frost', name: 'Frost', color: '#5bbcec'},
-  {id: 'void',  name: 'Void',  color: '#7a5ad8'},
-  {id: 'bloom', name: 'Bloom', color: '#4fb863'},
-  {id: 'pulse', name: 'Pulse', color: '#f2b91d'},
-  {id: 'ore',   name: 'Ore',   color: '#8592a6'},
+  {id: 'flare', name: 'Flare', color: '#c9562c'},
+  {id: 'frost', name: 'Frost', color: '#6d9dba'},
+  {id: 'void',  name: 'Void',  color: '#7d6cab'},
+  {id: 'bloom', name: 'Bloom', color: '#748f4e'},
+  {id: 'pulse', name: 'Pulse', color: '#c89a36'},
+  {id: 'ore',   name: 'Ore',   color: '#80858d'},
 ];
 export const FINISHES = [
   {id: 0, name: 'Standard'}, {id: 1, name: 'Holo'}, {id: 2, name: 'Nebula'},
@@ -30,207 +30,207 @@ const CURVE = {
   h: ['common', 'common', 'uncommon'],
 };
 
-// [line id, element, curve, abilities by phase, lean (+1 hits harder, -1 lasts longer), colours [body, second, accent], scene, [name, text] x 3]
+// [line id, element, curve, abilities by phase, lean (+1 hits harder, -1 lasts longer), [name, field note] x 3]
 const LINES = {
   dawn: [
-    ['kettle', 'flare', 's', 'none burst burst', 1, ['#e8553a', '#f6d7a8', '#ffc845'], 'galley', [
-      ['Whistlet', 'Boils over at the slightest compliment.'],
-      ['Kettlurk', 'It is watching. That is why it never boils.'],
-      ['Boilermaw', 'Rated for nine atmospheres and one bad mood.']]],
-    ['lampmoth', 'flare', 's', 'swift none swift', 0, ['#f2a03d', '#7a3b52', '#ffe9a3'], 'window', [
-      ['Glimgrub', 'Screws itself in. Refuses to be changed.'],
-      ['Lanternap', 'Please dim the hallway. Someone is becoming.'],
-      ['Matinwing', 'Sunrise is just this one stretching.']]],
-    ['peas', 'frost', 'h', 'shell shell shell', -1, ['#9bdcf5', '#5fb35f', '#eafaff'], 'galley', [
-      ['Peasicle', 'One pea short of a serving.'],
-      ['Leftovice', 'Best before: unclear. Best after: also unclear.'],
-      ['Permafridge', 'There is a boot in there. Nobody has asked.']]],
-    ['snail', 'frost', 's', 'none shell mend', -1, ['#f0c7a2', '#73c6ea', '#e6f7ff'], 'window', [
-      ['Dewdle', 'Left on Monday. Arriving Thursday.'],
-      ['Slowflake', 'No two are alike. No one waits to check.'],
-      ['Snailstorm', 'The forecast says snow, eventually.']]],
-    ['sock', 'void', 's', 'none drain drain', 0, ['#3b2a63', '#ff8f6b', '#58d6b0'], 'laundry', [
-      ['Oddsok', 'Wants one sock. Never says which.'],
-      ['Mismaw', 'The left one is the nice one.'],
-      ['Laundrevoid', 'Ate four hundred socks and one apology.']]],
-    ['owl', 'void', 'm', 'none swift pierce', 0, ['#51429a', '#e9dcff', '#ffc845'], 'nightdeck', [
-      ['Hushlet', 'Asleep on duty since birth.'],
-      ['Vespowl', 'Files a complaint about the moon every night.'],
-      ['Curfewl', 'Lights out. That was not a request.']]],
-    ['cress', 'bloom', 's', 'mend none mend', -1, ['#e8638c', '#58b84d', '#f6efe2'], 'garden', [
-      ['Cresslet', 'Lives in your mug now.'],
-      ['Kohlrabble', 'A peaceful protest, mostly vitamins.'],
-      ['Hortitude', 'Carries the salad bar on its own terms.']]],
-    ['moss', 'bloom', 'h', 'none shell mend', -1, ['#7db553', '#b98e63', '#d9ec9c'], 'vent', [
-      ['Ventuft', 'The filter was not supposed to have eyes.'],
-      ['Mosslump', 'Halfway through a yawn it started in spring.'],
-      ['Canopause', 'Birds nest in it between meetings.']]],
-    ['cable', 'pulse', 'm', 'swift none rally', 1, ['#f4c22b', '#2b3550', '#ff6a3d'], 'beacon', [
-      ['Pluglet', 'Fits every socket except the one you need.'],
-      ['Extensnake', 'Always half a metre too short.'],
-      ['Beaconstrictor', 'Hugs the lighthouse. The lighthouse has stopped objecting.']]],
-    ['alarmbee', 'pulse', 's', 'none rally burst', 1, ['#ffd23f', '#3a2f4d', '#ff4f5e'], 'dock', [
-      ['Beeplet', 'Low battery. Has been for years.'],
-      ['Klaxbee', 'This is only a test. This is always only a test.'],
-      ['Foghornet', 'You will hear it before you regret it.']]],
-    ['cargocrab', 'ore', 'm', 'shell none shell', -1, ['#d9643f', '#8aa0b4', '#ffc845'], 'dock', [
-      ['Tinpinch', 'Paid the deposit on a very small can.'],
-      ['Cratelaw', 'This side up. It decides which side.'],
-      ['Haulossus', 'Signed for at bay four. Then ate bay four.']]],
-    ['steelsheep', 'ore', 's', 'none shell pierce', 0, ['#b8c4d0', '#4a4f63', '#ff8d5c'], 'workshop', [
-      ['Scourlamb', 'Good with burnt pans. Bad with hugs.'],
-      ['Steelewe', 'Shorn once. Once.'],
-      ['Rampartisan', 'Considers every door a suggestion.']]],
+    ['slagboar', 'flare', 's', 'none burst burst', 1, [
+      ['Clinker Shoat', 'Found asleep in a cooling furnace. It did not wake when lit.'],
+      ['Slag Boar', 'Roots along the hull at night. The plates are warm by morning.'],
+      ['Old Foundry', 'It has worn a trench around the smelter. We have moved the fence.']]],
+    ['fluemoth', 'flare', 's', 'swift none swift', 0, [
+      ['Flue Grub', 'Lives in exhaust ducts. Eats soot, then the filters.'],
+      ['Flue Chrysalis', 'Do not strike the casing. Something inside strikes back.'],
+      ['Ember Imago', 'Flies once, toward the nearest engine burn.']]],
+    ['hoarlouse', 'frost', 'h', 'shell shell shell', -1, [
+      ['Hoar Louse', 'Settles on coolant lines. Forty to the metre.'],
+      ['Rime Isopod', 'Shed its plates in the airlock. They have not melted.'],
+      ['Glacier Isopod', 'Mistaken for wreckage until it turned over.']]],
+    ['spirewhelk', 'frost', 's', 'none shell mend', -1, [
+      ['Sill Whelk', 'Seen on the viewport ledge. Moves only when unobserved.'],
+      ['Spire Whelk', 'The shell is old ice. The animal is older.'],
+      ['Cornice Whelk', 'Three winters crossing the east wall. No one has cleared its path.']]],
+    ['seamleech', 'void', 's', 'none drain drain', 0, [
+      ['Seam Leech', 'Finds the smallest leak and keeps it open.'],
+      ['Seam Lamprey', 'Drinks pressure. Section nine has been thin for days.'],
+      ['Breach Lamprey', 'The hole in the hull was round, and the edges were chewed.']]],
+    ['umbershrike', 'void', 'm', 'none swift pierce', 0, [
+      ['Umber Fledgling', 'Silent in the nest. Silent out of it.'],
+      ['Umber Shrike', 'Hangs what it catches from the antenna mast.'],
+      ['Totality', 'All stations report the same shadow at the same minute.']]],
+    ['cisternpitcher', 'bloom', 's', 'mend none mend', -1, [
+      ['Drip Pitcher', 'Grew under a leaking valve. The valve has since been fixed.'],
+      ['Cistern Pitcher', 'The water inside is clean. The bottom is not.'],
+      ['Drowning Pitcher', 'Holds four hundred litres. We found two helmets.']]],
+    ['vaultsloth', 'bloom', 'h', 'none shell mend', -1, [
+      ['Lichen Cub', 'Weighs little. Grips like a clamp.'],
+      ['Lichen Sloth', 'Has not moved since the last survey. The lichen has.'],
+      ['Vault Sloth', 'We took it for a planted wall. It was breathing.']]],
+    ['arcadder', 'pulse', 'm', 'swift none rally', 1, [
+      ['Conduit Adder', 'Rests in live cable runs. Test before touching.'],
+      ['Arcline Viper', 'Struck the breaker, not the electrician. This time.'],
+      ['Dead Current', 'The lights went out one deck at a time, in our direction.']]],
+    ['relaywasp', 'pulse', 's', 'none rally burst', 1, [
+      ['Relay Midge', 'One is a nuisance. They do not come as one.'],
+      ['Relay Wasp', 'The nest answers our radio. We have stopped transmitting.'],
+      ['Carrier Hornet', 'Every receiver on the dock carries its wingbeat.']]],
+    ['hullcrab', 'ore', 'm', 'shell none shell', -1, [
+      ['Rivet Crab', 'Takes one bolt at a time. Count them nightly.'],
+      ['Hullplate Crab', 'Wears a cargo door. The ship is still listed as missing.'],
+      ['Drydock Crab', 'Bay four is closed until it chooses to leave.']]],
+    ['ironram', 'ore', 's', 'none shell pierce', 0, [
+      ['Filing Lamb', 'Its fleece draws every loose screw in the room.'],
+      ['Wirewool Ewe', 'Cuts gloves, then hands. Approach from uphill.'],
+      ['Bulkhead Ram', 'The blast door held. The wall around it did not.']]],
   ],
   rings: [
-    ['ostrich', 'flare', 's', 'none swift swift', 1, ['#ff7a3d', '#34415f', '#ffe08a'], 'track', [
-      ['Eggnition', 'Three, two, breakfast.'],
-      ['Strutnik', 'First in orbit. First to mention it.'],
-      ['Thrustrich', 'Cannot fly. Has not told its legs.']]],
-    ['pillbug', 'flare', 'h', 'shell none burst', 0, ['#c9452f', '#ffb25a', '#ffe9b0'], 'rings', [
-      ['Rollpip', 'Curls up at parties.'],
-      ['Skidbug', 'Leaves two marks and no apology.'],
-      ['Meteoroll', 'Makes an entrance. Also a crater.']]],
-    ['hound', 'frost', 'm', 'swift swift pierce', 1, ['#bfe6fb', '#3f6fa8', '#ffffff'], 'rings', [
-      ['Flurrup', 'Chases its tail. Its tail is six kilometres long.'],
-      ['Sleighound', 'Pulls ahead. That is the only trick it knows.'],
-      ['Perihowl', 'Comes back every seventy years for the same stick.']]],
-    ['manta', 'frost', 's', 'none pierce mend', 0, ['#4fa3d9', '#eaf8ff', '#ffb07a'], 'rings', [
-      ['Skimlet', 'Skips like a stone. Lands like one too.'],
-      ['Glissray', 'Judges your landing. Six out of ten.'],
-      ['Mantarctic', 'A cold front with excellent posture.']]],
-    ['mink', 'void', 'm', 'none swift drain', 1, ['#2b2350', '#c9b8ff', '#ff7ab0'], 'gap', [
-      ['Missmink', 'You had seven of these a minute ago.'],
-      ['Gapstoat', 'Lives in the space between two good ideas.'],
-      ['Vanishermine', 'Last seen: exactly. Next seen: no.']]],
-    ['spider', 'void', 's', 'shell none rally', -1, ['#4b3a8c', '#d8d2f5', '#8ef0d2'], 'gap', [
-      ['Spinnule', 'Knits when nervous. Always nervous.'],
-      ['Weftwalk', 'Eight legs, one unfinished scarf.'],
-      ['Loomoon', 'Holds the night up by a thread. Sells the thread.']]],
-    ['tumbleweed', 'bloom', 'h', 'swift none pierce', 1, ['#a9b94a', '#7a5a35', '#ff8fab'], 'track', [
-      ['Tumblet', 'Shows up when a conversation dies.'],
-      ['Bramblur', 'Lost the race. Kept the hedge.'],
-      ['Rolliage', 'Gathers no moss. Gathers everything else.']]],
-    ['samara', 'bloom', 's', 'mend swift burst', 0, ['#74c365', '#e9b44c', '#fff2b8'], 'sky', [
-      ['Twirlet', 'Dizzy, but committed.'],
-      ['Samarotor', 'Cleared for takeoff by itself.'],
-      ['Cyclawn', 'Mows everything within two hundred metres.']]],
-    ['gull', 'pulse', 's', 'none rally rally', 0, ['#f6efe2', '#f2b91d', '#e2447c'], 'beacon', [
-      ['Blipchick', 'Peep. Message ends.'],
-      ['Telegull', 'Delivers your post. Keeps your chips.'],
-      ['Albatransmit', 'Reply all, across four star systems.']]],
-    ['tram', 'pulse', 'm', 'none rally pierce', 0, ['#ffc02e', '#1f6f78', '#e2447c'], 'track', [
-      ['Tramling', 'Please mind the gap. It is mostly gap.'],
-      ['Trolleypillar', 'Running four minutes late, as a lifestyle.'],
-      ['Expressipede', 'Does not stop at your stop.']]],
-    ['toad', 'ore', 's', 'none burst burst', 0, ['#8f9bb0', '#6fbf8f', '#ffd27a'], 'rings', [
-      ['Pebblip', 'Thinks before it leaps, then forgets why.'],
-      ['Plonkfrog', 'The splash is optional. The plonk is not.'],
-      ['Ricotoad', 'Three walls, one window, no regrets.']]],
-    ['tortoise', 'ore', 's', 'shell swift shell', -1, ['#6f8f7a', '#c7ced8', '#ff7a3d'], 'track', [
-      ['Lugnip', 'Missing from your left rear wheel.'],
-      ['Hubshell', 'Slow and steady was a contract dispute.'],
-      ['Torquetoise', 'Zero to sixty in its own good time, which is two seconds.']]],
+    ['cinderrunner', 'flare', 's', 'none swift swift', 1, [
+      ['Skid Chick', 'Runs before its eyes open.'],
+      ['Cinder Runner', 'Tracks are glass. They were sand an hour ago.'],
+      ['Perigee Strider', 'Laps the inner ring in a day. It has never been seen to rest.']]],
+    ['chartrilobite', 'flare', 'h', 'shell none burst', 0, [
+      ['Char Trilobite', 'Common in fresh craters. Handle with tongs.'],
+      ['Entry Trilobite', 'Falls on purpose, again and again.'],
+      ['Bolide Trilobite', 'Logged as a meteor. The crater was empty when we arrived.']]],
+    ['comahound', 'frost', 'm', 'swift swift pierce', 1, [
+      ['Coma Whelp', 'Followed the sledge for six days without a sound.'],
+      ['Coma Hound', 'Hunts in pairs. You will see one of them.'],
+      ['Perihelion', 'Returns every seventy years. The outpost is always empty after.']]],
+    ['shepherdray', 'frost', 's', 'none pierce mend', 0, [
+      ['Skim Ray', 'Glides a hand above the ice and never touches it.'],
+      ['Shepherd Ray', 'Keeps the debris in line. Do not stray from the lane.'],
+      ['Ringshadow Ray', 'The dark gap in the outer ring has moved again.']]],
+    ['gapmarten', 'void', 'm', 'none swift drain', 1, [
+      ['Gap Kit', 'Two were counted. The cage was built for one.'],
+      ['Gap Marten', 'Enters by the space between door and frame.'],
+      ['Absence', 'Nothing on camera. The bed was still warm.']]],
+    ['spanspider', 'void', 's', 'shell none rally', -1, [
+      ['Tether Spiderling', 'Rides on loose line. Check your harness.'],
+      ['Span Spider', 'A single thread held the barge for nine hours.'],
+      ['Occulting Spider', 'The stars behind the web went out in rows.']]],
+    ['driftbramble', 'bloom', 'h', 'swift none pierce', 1, [
+      ['Drift Burr', 'Catches on suits. Remove before the thorns set.'],
+      ['Bramble Drift', 'No roots, no wind, and still it comes closer.'],
+      ['Razor Thicket', 'It has rolled over three camps and kept something from each.']]],
+    ['reapersamara', 'bloom', 's', 'mend swift burst', 0, [
+      ['Key Seed', 'Falls slowly and always lands upright.'],
+      ['Spindle Samara', 'The hum is the wings. The other sound is not.'],
+      ['Reaping Samara', 'It passed at waist height. The whole field is level now.']]],
+    ['beaconskua', 'pulse', 's', 'none rally rally', 0, [
+      ['Blind Tern', 'Hatches without eyes. Never misses the perch.'],
+      ['Beacon Skua', 'Repeats our call signs, including the retired ones.'],
+      ['Deadreckon Albatross', 'Pilots follow it home. The charts say not to.']]],
+    ['trackcentipede', 'pulse', 'm', 'none rally pierce', 0, [
+      ['Sleeper Centipede', 'Lives under the rail ties. The rails hum when it feeds.'],
+      ['Haul Centipede', 'Counted eighty legs in the headlamp, then no lamp.'],
+      ['Trunkline', 'What we took for the last train had no windows.']]],
+    ['gravetoad', 'ore', 's', 'none burst burst', 0, [
+      ['Grit Toad', 'Looks like a stone. Most of them are stones.'],
+      ['Regolith Toad', 'Buries itself to the eyes and waits out the season.'],
+      ['Impact Toad', 'It jumped at dusk. We felt it land in the next valley.']]],
+    ['ringtortoise', 'ore', 's', 'shell swift shell', -1, [
+      ['Pebble Tortoise', 'Age unknown. The rings in the shell exceed the chart.'],
+      ['Keel Tortoise', 'Tows its own dust trail. Radar takes it for a barge.'],
+      ['Moonlet Tortoise', 'Surveyed, named and claimed before it opened an eye.']]],
   ],
   abyss: [
-    ['angler', 'flare', 's', 'none burst drain', 1, ['#7a2f4b', '#ff8c42', '#ffe58a'], 'deep', [
-      ['Wickfin', 'Afraid of the dark. Brought a solution.'],
-      ['Candlure', 'Dinner by candlelight. You are the dinner.'],
-      ['Anglare', 'Turns heads. Then keeps them.']]],
-    ['diver', 'flare', 's', 'shell none mend', -1, ['#c98a3b', '#ff5f3a', '#ffd98a'], 'smoker', [
-      ['Cindive', 'Holds its breath. Has no breath.'],
-      ['Embathy', 'Feels everything at nine thousand metres.'],
-      ['Bathyscorch', 'The deep is cold. It took that personally.']]],
-    ['bergwhale', 'frost', 'm', 'shell mend shell', -1, ['#8fd3ee', '#2f5f95', '#ffffff'], 'ice', [
-      ['Tiplet', 'There is more. There is always more.'],
-      ['Submerg', 'Ninety percent of it is a private matter.'],
-      ['Leviberg', 'Ships swerve. It has never once said thank you.']]],
-    ['snowjelly', 'frost', 'h', 'none mend mend', -1, ['#cfeaff', '#7fa8e8', '#ff9fc6'], 'ice', [
-      ['Brrbell', 'Rings when it shivers. Never stops ringing.'],
-      ['Jellicicle', 'Dessert, technically.'],
-      ['Medusnow', 'Do not look directly at the forecast.']]],
-    ['gulper', 'void', 'm', 'none pierce drain', 1, ['#251c4a', '#8f6bff', '#ffd36b'], 'deep', [
-      ['Gulpip', 'Bit off more than it can chew. Chewed it.'],
-      ['Swalleel', 'Eighty percent mouth, twenty percent regret.'],
-      ['Horizeel', 'Everyone gets in. That is the whole story.']]],
-    ['octopus', 'void', 's', 'none drain rally', 0, ['#5a3f9e', '#f1c9d8', '#ffc845'], 'library', [
-      ['Shushpod', 'One finger to its lips. It has no fingers, or lips.'],
-      ['Octomute', 'Reads eight books at once. Finishes none.'],
-      ['Librabyss', 'Your loan is overdue by six thousand years.']]],
-    ['alpaca', 'bloom', 's', 'none mend rally', -1, ['#3f9a63', '#c9e58a', '#ff9d7a'], 'kelp', [
-      ['Nibkelp', 'Eats its own fringe.'],
-      ['Kelpaca', 'Spits, but in a current.'],
-      ['Sargallama', 'Drama has its own sea now.']]],
-    ['mushroom', 'bloom', 's', 'drain none burst', 0, ['#4d7f8c', '#9ff0c0', '#d7b6ff'], 'deep', [
-      ['Sporelorn', 'Nobody came to its party. It is a spore. It is the party.'],
-      ['Glumcap', 'Glows in the dark. Would rather not discuss it.'],
-      ['Mopestool', 'Everyone sits on its feelings.']]],
-    ['axolotl', 'pulse', 's', 'none swift burst', 1, ['#ff9eb8', '#ffd23f', '#3f6fd8'], 'smoker', [
-      ['Pinglet', 'Says ping. Waits. Still waiting.'],
-      ['Echolotl', 'Always gets the last word. Word. Word.'],
-      ['Reverbeast', 'Its whisper was heard on Tuesday, everywhere.']]],
-    ['probe', 'pulse', 'm', 'mend rally rally', 0, ['#e9e2cf', '#d8a531', '#58d6b0'], 'far', [
-      ['Hullobit', 'Launched with one job and a very small wave.'],
-      ['Longhail', 'The signal takes nine years. The feeling is instant.'],
-      ['Stillhear', 'Nobody has called it home. It calls every night.']]],
-    ['anchorfish', 'ore', 's', 'none pierce pierce', 1, ['#5d7391', '#c65a3a', '#ffd27a'], 'wreck', [
-      ['Anchorvy', 'Small fish. Heavy opinions.'],
-      ['Grapnaw', 'Holds on. To grudges, chiefly.'],
-      ['Dreadknot', 'No one tied it. No one is going to untie it.']]],
-    ['clam', 'ore', 'h', 'shell shell none', -1, ['#8d7bb0', '#c9d3e6', '#ff9fc6'], 'wreck', [
-      ['Clamsy', 'Closed for lunch. Also during lunch.'],
-      ['Geodeep', 'Dull outside. Insufferable inside.'],
-      ['Pearlious', 'Wears its problems. They look fantastic.']]],
+    ['wickangler', 'flare', 's', 'none burst drain', 1, [
+      ['Wick Fry', 'A small light below the dock. It keeps its distance.'],
+      ['Candle Angler', 'The light is warm. So is the water around the teeth.'],
+      ['Last Light', 'The divers reported a lamp in the wreck. We carry no lamps there.']]],
+    ['smokerworm', 'flare', 's', 'shell none mend', -1, [
+      ['Vent Worm', 'Retreats when touched. Remembers who touched it.'],
+      ['Plume Worm', 'Feeds on black smoke and turns toward footsteps.'],
+      ['Black Smoker', 'The chimney has grown nine metres. It leans toward the station.']]],
+    ['shelfwhale', 'frost', 'm', 'shell mend shell', -1, [
+      ['Floe Calf', 'Knocks under the ice. Do not knock back.'],
+      ['Pressure Whale', 'Breathes once a year. The ice breaks for it.'],
+      ['The Shelf', 'Three stations were built on it. It surfaced in spring.']]],
+    ['brinejelly', 'frost', 'h', 'none mend mend', -1, [
+      ['Frazil Jelly', 'Forms overnight in still water. It was not there at dusk.'],
+      ['Brine Jelly', 'Everything under it is frozen and perfectly kept.'],
+      ['Halocline', 'Two seas met here. This is what lives on the line between.']]],
+    ['sumpgulper', 'void', 'm', 'none pierce drain', 1, [
+      ['Sump Elver', 'Came up with the bilge water. Larger than the pipe.'],
+      ['Sump Gulper', 'Took the sampling cage, the cable and part of the winch.'],
+      ['Terminus Eel', 'The sounding line went slack at nine thousand. So did the floor.']]],
+    ['fathomarm', 'void', 's', 'none drain rally', 0, [
+      ['Silt Paralarva', 'Clear as glass. Look for the eyes.'],
+      ['Silt Octopus', 'Opened the sample locker from the inside.'],
+      ['Fathomarm', 'We counted the arms twice and wrote down neither number.']]],
+    ['wrackdragon', 'bloom', 's', 'none mend rally', -1, [
+      ['Wrack Fry', 'Holds to the anchor chain and copies the weed.'],
+      ['Wrack Pipefish', 'The kelp bed follows the boat.'],
+      ['Drowned Copse', 'An entire forest turned its head.']]],
+    ['gravecap', 'bloom', 's', 'drain none burst', 0, [
+      ['Pale Button', 'Grows on lost things. We found the boat by the glow.'],
+      ['Weeping Cap', 'The drops burn. The crew say it sobs after dark.'],
+      ['Burial Garden', 'Planted by no one. Every cap marks something underneath.']]],
+    ['echosalamander', 'pulse', 's', 'none swift burst', 1, [
+      ['Echo Eft', 'Answers the sonar half a second early.'],
+      ['Sounding Salamander', 'Its call returns from depths we have not measured.'],
+      ['Deep Echo', 'The hull rang for an hour. Nothing had struck it.']]],
+    ['longreply', 'pulse', 'm', 'mend rally rally', 0, [
+      ['Signal Polyp', 'Blinks in sequence. We have written the sequence down.'],
+      ['Carrier Colony', 'A hundred bodies, one message, always the same.'],
+      ['The Long Reply', 'It is our first transmission, returned with a correction.']]],
+    ['wreckplacoderm', 'ore', 's', 'none pierce pierce', 1, [
+      ['Plate Fry', 'Small fish. The bite marks are not small.'],
+      ['Rivetjaw', 'Shears cable without slowing down.'],
+      ['Wreckmaster', 'Lives in the hold of the ship it sank.']]],
+    ['tombclam', 'ore', 'h', 'shell shell none', -1, [
+      ['Sinter Clam', 'Shut when found. Shut when cut.'],
+      ['Ballast Clam', 'Took four crew to lift. It settled again by morning.'],
+      ['Tomb Clam', 'It opens once in a century. The last date is this week.']]],
   ],
   fall: [
-    ['oldsun', 'flare', 'm', 'none mend burst', 1, ['#ff8a2b', '#d8342f', '#fff0a8'], 'oldsky', [
-      ['Nipsol', 'Four million years old and still teething.'],
-      ['Middlestar', 'Bought a comet. Will not explain.'],
-      ['Grumpernova', 'In its day, collapse meant something.']]],
-    ['matchmantis', 'flare', 's', 'swift pierce pierce', 1, ['#c9843c', '#e2392f', '#ffd36b'], 'temple', [
-      ['Strikelet', 'Good for one argument.'],
-      ['Mantinder', 'Prays first. Burns the paperwork after.'],
-      ['Pyremantis', 'Bows politely. The hall does not survive it.']]],
-    ['mammoth', 'frost', 's', 'none shell pierce', -1, ['#a8643c', '#dff3ff', '#6fb8e8'], 'glacier', [
-      ['Shaglet', 'All fringe. No plan.'],
-      ['Tuskicle', 'Do not lick it. You will be asked to leave with it.'],
-      ['Mammoraine', 'Remembers the last ice age. Was not impressed.']]],
-    ['stag', 'frost', 's', 'swift none rally', 0, ['#5d86c9', '#f4fbff', '#7af0c0'], 'aurora', [
-      ['Frawn', 'Its knees were a late addition.'],
-      ['Rimebuck', 'Polite to snow. Curt with everyone else.'],
-      ['Borealk', 'Hangs the sky up on its head to dry.']]],
-    ['yak', 'void', 'm', 'none shell rally', 0, ['#2a2458', '#8fb4ff', '#ffe08a'], 'oldsky', [
-      ['Calfix', 'Join the dots. It will wait.'],
-      ['Oxtant', 'Knows exactly where it is. Rarely where you are.'],
-      ['Zodiyak', 'Says today is a good day to move out of the way.']]],
-    ['raven', 'void', 's', 'none drain swift', 1, ['#33264f', '#ff8a4d', '#f6efe2'], 'temple', [
-      ['Gloamlet', 'Stole a star. Is sitting on it.'],
-      ['Duskcaw', 'Brings gifts. They are all your keys.'],
-      ['Corvoid', 'It does not cast a shadow. It lends one.']]],
-    ['fossil', 'bloom', 's', 'shell none mend', -1, ['#7fae5a', '#d9c39a', '#ff9d5c'], 'ruins', [
-      ['Fossprig', 'Extinct twice. Did not take the hint.'],
-      ['Petrifern', 'Older than the wall it leans on.'],
-      ['Brontorchard', 'Ripe every nine thousand years. Stand clear.']]],
-    ['orrery', 'bloom', 'm', 'mend rally mend', 0, ['#e2609c', '#5fb878', '#ffd36b'], 'aurora', [
-      ['Nebudd', 'About to say something beautiful. Any century now.'],
-      ['Corollary', 'It follows, therefore it blooms.'],
-      ['Orrerchid', 'Every petal keeps its own year.']]],
-    ['mummy', 'pulse', 's', 'none rally drain', 0, ['#e9d9b0', '#5a3f7a', '#58e0c8'], 'temple', [
-      ['Tickwrap', 'Coming undone at a steady tempo.'],
-      ['Mummetronome', 'Dead for ages. Never missed a beat.'],
-      ['Pulsarcoph', 'Knock twice. It already knows the rhythm.']]],
-    ['peacock', 'pulse', 's', 'swift none burst', 1, ['#1f8f9c', '#ffd23f', '#b06bff'], 'storm', [
-      ['Fizzchick', 'All static, no feathers.'],
-      ['Ohmhen', 'Puts up some resistance.'],
-      ['Peacoil', 'Look at it. That is the voltage talking.']]],
-    ['idol', 'ore', 'h', 'shell none shell', -1, ['#a39a8c', '#6fae7a', '#ffb347'], 'ruins', [
-      ['Smolith', 'Worshipped by two ants and a spoon.'],
-      ['Midolith', 'Has reached the awkward monument stage.'],
-      ['Omnolith', 'It has seen your kind before. It was fine.']]],
-    ['scarab', 'ore', 's', 'none pierce shell', 0, ['#2f7f8c', '#d8a531', '#ff6f4d'], 'storm', [
-      ['Dungsten', 'Heaviest thing it could find. Do not ask where.'],
-      ['Scarbide', 'Polishes the ball. Never discusses the ball.'],
-      ['Colossarab', 'Rolls a small moon uphill. The hill is losing.']]],
+    ['furnacenautilus', 'flare', 'm', 'none mend burst', 1, [
+      ['Ash Nautilus', 'The first chamber is still warm.'],
+      ['Furnace Nautilus', 'Each chamber holds a star it has outlived.'],
+      ['Red Giant', 'It has begun to swell. The inner moons were moved in time.']]],
+    ['flintmantis', 'flare', 's', 'swift pierce pierce', 1, [
+      ['Tinder Nymph', 'Strikes its forelimbs together. Clear dry goods.'],
+      ['Flint Mantis', 'Stands in the ash and waits for smoke to settle.'],
+      ['Cremator Mantis', 'The temple was burned from the inside, very neatly.']]],
+    ['morainetusker', 'frost', 's', 'none shell pierce', -1, [
+      ['Moraine Calf', 'Thawed from the ice shelf. It asked for its herd.'],
+      ['Moraine Tusker', 'Clears snow with its tusks. Looks for something below.'],
+      ['Last Glacial', 'The cold front has a heartbeat.']]],
+    ['polarstag', 'frost', 's', 'swift none rally', 0, [
+      ['Rime Fawn', 'No tracks lead to it. No tracks lead away.'],
+      ['Polar Stag', 'Antlers ring in the wind. The wolves will not go near.'],
+      ['Crown of Winter', 'The aurora bends to it and does not bend back.']]],
+    ['meridianox', 'void', 'm', 'none shell rally', 0, [
+      ['Dusk Calf', 'The marks on its hide match no sky we know.'],
+      ['Firmament Ox', 'Lies down at nightfall, and the night comes from it.'],
+      ['Dark Meridian', 'Navigators steer by it. It has never held still.']]],
+    ['shroudvulture', 'void', 's', 'none drain swift', 1, [
+      ['Shroud Squab', 'Sits by the injured. It is seldom wrong.'],
+      ['Shroud Vulture', 'Circled the camp a day before the accident.'],
+      ['Cinerary Vulture', 'It carries the ashes somewhere. No one has followed.']]],
+    ['ossuarybeast', 'bloom', 's', 'shell none mend', -1, [
+      ['Marrow Fern', 'The bones were dry. The fern was not there yesterday.'],
+      ['Ossuary Beast', 'Dead nine thousand years. It moved to face the sun.'],
+      ['Reliquary Beast', 'The whole valley flowers when it breathes out.']]],
+    ['vesperlily', 'bloom', 'm', 'mend rally mend', 0, [
+      ['Vesper Bud', 'Closed since the first survey. It is warmer each year.'],
+      ['Orbit Lily', 'Its seeds do not fall. They circle.'],
+      ['Perennial Dark', 'It blooms where a sun went out, and only there.']]],
+    ['pulsarscorpion', 'pulse', 's', 'none rally drain', 0, [
+      ['Dust Scorpling', 'The sting ticks. Once a second, never late.'],
+      ['Meter Scorpion', 'Sealed in the tomb for ages. The count never stopped.'],
+      ['Pulsar Scorpion', 'All clocks in the camp now keep its time.']]],
+    ['stormfowl', 'pulse', 's', 'swift none burst', 1, [
+      ['Static Poult', 'Down stands on end before a storm. So does yours.'],
+      ['Quill Pheasant', 'Lifts its train and the instruments fail.'],
+      ['Corona Discharge', 'The display lasted four seconds. The burns are older than that.']]],
+    ['shalepangolin', 'ore', 'h', 'shell none shell', -1, [
+      ['Shale Pup', 'Curls into the cliff and is not found again.'],
+      ['Shale Pangolin', 'Each scale holds a fossil. None are known.'],
+      ['Stratum', 'The survey drilled for a week before the hill uncurled.']]],
+    ['drossbeetle', 'ore', 's', 'none pierce shell', 0, [
+      ['Dross Larva', 'Turns slag to soil. Turns soil to something else.'],
+      ['Tungsten Beetle', 'Broke two drill heads and kept walking.'],
+      ['Gravedigger Beetle', 'It buries things carefully. It has started on the chapel.']]],
   ],
 };
 
@@ -247,11 +247,11 @@ function stats(phase, ability, lean, mythic) {
 }
 
 export const SPECIES = [];
-for (const s of SETS) LINES[s.id].forEach(([line, element, curve, abilities, lean, colors, scene, forms], i) => forms.forEach(([name, text], p) => {
+for (const s of SETS) LINES[s.id].forEach(([line, element, curve, abilities, lean, forms], i) => forms.forEach(([name, text], p) => {
   const phase = p + 1, rarity = CURVE[curve][p], ability = abilities.split(' ')[p], num = String(i * 3 + phase).padStart(2, '0');
   SPECIES.push({
     id: `${s.id}-${num}`, set: s.id, num, name, element, rarity, phase, line, ...stats(phase, ability, lean, rarity === 'mythic'), text, ability,
-    look: {art: line, phase, colors, scene},
+    look: {art: line, phase},
   });
 }));
 const BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));

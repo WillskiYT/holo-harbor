@@ -25,7 +25,7 @@ test('144 species in 48 lines, unique names, full text and looks', () => {
     for (const e of C.ELEMENTS) assert.equal(own.filter((s) => s.element === e.id).length, 6, `${set} ${e.id}`);
     assert.equal(own.filter((s) => s.rarity === 'mythic').length, 3);
   }
-  for (const s of C.SPECIES) assert.ok(s.text.length <= 72 && s.look.art === s.line && s.look.colors.length === 3, s.name);
+  for (const s of C.SPECIES) assert.ok(s.text.length <= 72 && s.look.art === s.line, s.name);
 });
 test('864 keys, all readable', () => {
   const keys = C.allKeys();

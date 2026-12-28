@@ -10,9 +10,9 @@ const shell = (src) => {                                    // same GPU buffers,
 const NO_CELL = [0, 0, 1, 1];
 
 class Base {
-  constructor(parent, geometry, material, {cap = 16, order = 0, sphere = null, name = ''} = {}) {
-    Object.assign(this, {parent, source: geometry, material, order, sphere, name, n: 0, lo: Infinity, hi: -1});
-    this.cell = 'CELL' in (material.defines || {}); this.tintB = 'TINT_B' in (material.defines || {});
+  constructor(parent, geometry, material, {cap = 16, order = 0, sphere = null, name = '', cast = false} = {}) {
+    Object.assign(this, {parent, source: geometry, material, order, sphere, name, cast, n: 0, lo: Infinity, hi: -1});
+    this.cell = 'CELL' in (material.defines || {});
     this._make(cap);
   }
   _make(cap) {
@@ -22,15 +22,13 @@ class Base {
     this.extra = [];
     const attr = (name, size, fill) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * size).fill(fill), size); g.setAttribute(name, a); this.extra.push(a); return a; };
     this.aCell = this.cell ? attr('aCell', 4, 1) : null;
-    this.aTintB = this.tintB ? attr('aTintB', 3, 1) : null;
     if (old) {
       mesh.instanceMatrix.array.set(old.instanceMatrix.array); mesh.instanceColor.array.set(old.instanceColor.array);
       if (this.cell) this.aCell.array.set(old.geometry.attributes.aCell.array);
-      if (this.tintB) this.aTintB.array.set(old.geometry.attributes.aTintB.array);
       this.parent.remove(old); old.geometry.dispose(); old.dispose();
     }
     for (const a of [mesh.instanceMatrix, mesh.instanceColor, ...this.extra]) a.setUsage(THREE.DynamicDrawUsage);
-    mesh.boundingSphere = this.sphere; mesh.frustumCulled = !!this.sphere; mesh.renderOrder = this.order; mesh.name = this.name;
+    mesh.boundingSphere = this.sphere; mesh.frustumCulled = !!this.sphere; mesh.renderOrder = this.order; mesh.name = this.name; if (this.cast) mesh.layers.enable(1);                    // seen by the shadow cameras, see light.js
     this.cap = cap; this.mesh = mesh; this._sync(); this.parent.add(mesh);
   }
   _touch(i) { if (i < this.lo) this.lo = i; if (i > this.hi) this.hi = i; }
@@ -38,7 +36,6 @@ class Base {
   _write(i, m, color, tintB, cell) {
     if (m) m.toArray(this.mesh.instanceMatrix.array, i * 16);
     if (color) this.mesh.instanceColor.array.set(color, i * 3);
-    if (tintB && this.tintB) this.aTintB.array.set(tintB, i * 3);
     if (this.cell && cell) this.aCell.array.set(cell, i * 4);
     this._touch(i);
   }

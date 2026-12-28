@@ -1,4 +1,5 @@
-// Setting one price. The curve is the control: drag along it to trade buyers against profit.
+// Setting one price exactly, on the Prices page of the console. The curve is the control: drag along it to trade buyers
+// against profit. On the shop floor the wheel does the same job on the tag itself.
 import {h, clamp, pct, signed, parseMoney} from './dom.js';
 import {btn, fmt, ic, spark} from './kit.js';
 import {PRODUCT} from '../data/products.js';
@@ -11,7 +12,7 @@ export const roundTo = (cents, mode) => {
 
 export function createPrice(env) {
   const {state, sim} = env;
-  let tgt = null, price = 0, text = null, dragging = false;
+  let tgt = null, price = 0, text = null, dragging = false, top = 0;
 
   function facts() {
     if (tgt.product) {
@@ -30,20 +31,19 @@ export function createPrice(env) {
     for (let i = 0; i <= 120; i++) { const c = Math.round(f.base * (LO + (HI - LO) * i / 120)), v = (c - (f.cost ?? 0)) * chance(f, c); if (v > top) { top = v; at = c; } }
     return at;
   }
-  function open(target) {
+  function set0(target) {
     tgt = target; text = null;
-    const f = facts();
-    if (!f) return;
+    const f = target && facts();
+    if (!f) { tgt = null; return; }
     price = f.now || roundTo(f.base * 1.15, f.base > 500 ? 'quarter' : 'none');
-    const top = best(f);
-    env.open('price', {label: `Price of ${f.name}`, view: () => view(top), key: (e) => { if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) { commitText(e.target); save(); return true; } return false; }, close: () => { tgt = null; }});
+    top = best(f);
   }
   const commitText = (el) => { if (el instanceof HTMLInputElement) { const v = parseMoney(el.value); if (v != null) price = clamp(v, 1, 99999999); text = null; } };
   function save() {
     const f = facts();
-    if (!f) return env.shut('price');
+    if (!f) { tgt = null; return env.redraw(); }
     const r = tgt.product ? sim.setPrice(tgt.product, price) : sim.setCardPrice(tgt.furn, tgt.slot, price);
-    if (env.run(r, {sound: 'price', text: `${f.name}: ${fmt(price)}`})) env.shut('price');
+    if (env.run(r, {sound: 'price', text: `${f.name}: ${fmt(price)}`})) { tgt = null; env.redraw(); }
   }
   const set = (c) => { price = Math.max(1, Math.round(c)); text = null; env.redraw(); };
 
@@ -60,24 +60,26 @@ export function createPrice(env) {
     h('span.stem', {style: {left: `${x}%`, height: `${chance(f, price) * 84}%`}}), h('span.pin', {style: {left: `${x}%`, top: `${y(chance(f, price))}%`}}));
   }
 
-  function view(top) {
-    const f = facts();
-    if (!f) { queueMicrotask(() => env.shut('price')); return h('section.hh-panel', null); }
+  function pane() {
+    const f = tgt && facts();
+    if (!f) { tgt = null; return null; }
     const p = chance(f, price), over = (price / f.base - 1) * 100, gain = f.cost == null ? null : price - f.cost;
     const quick = [['Market', f.base], ...[5, 10, 15, 25].map((m) => [`+${m}%`, f.base * (1 + m / 100)])];
-    return env.panel('37rem', env.head('Set a price', 'price', 'prices'), h('div.stack', null,
-      h('div.row', null, f.icon(), h('span.grow', null, h('b', {style: {'font-size': '1.12rem'}}, f.name), h('span.sm.mut', {style: {display: 'block'}}, f.ref ? `${env.info(f.ref.key).set && env.finish(env.info(f.ref.key).finish)} finish` : `${PRODUCT[tgt.product].carton} in a carton`)),
-        h('span', {style: {width: '7rem'}}, spark(f.hist.slice(-14)))),
-      h('div.row.wrap', {style: {'justify-content': 'space-between', gap: '.8rem 1.4rem'}},
-        h('label', null, h('span.sr', null, 'Your price'), h('input.pricebox', {type: 'text', inputmode: 'decimal', 'data-focus': true, value: text ?? fmt(price), onfocus: (e) => e.target.select(), oninput: (e) => { text = e.target.value; const v = parseMoney(text); if (v > 0) price = v; env.redraw(); }, onblur: () => { text = null; env.redraw(); }})),
-        h('span', null, h('span.big', {style: {display: 'block'}}, pct(p)), h('span.sm.mut', null, 'of interested visitors buy')),
-        h('span', null, h('span.big', {class: gain != null && gain < 0 ? 'loss' : '', style: {display: 'block'}}, gain == null ? signed(over) : fmt(gain)), h('span.sm.mut', null, gain == null ? 'against market' : gain < 0 ? 'lost on each one' : `profit each, ${signed(over)} on market`))),
+    return h('div.aside.pricing', {key: 'pane', role: 'group', 'aria-label': `Price of ${f.name}`},
+      h('div.row', null, f.icon(), h('span.grow', null, h('b', {style: {display: 'block'}}, f.name), h('small', null, f.ref ? `${env.finish(env.info(f.ref.key).finish)} finish` : `${PRODUCT[tgt.product].carton} in a carton`)), h('button.x', {type: 'button', 'aria-label': 'Close this price', onclick: () => { tgt = null; env.redraw(); }}, ic('cross', 0.95))),
+      h('label.row', null, h('span.grow', null, 'Your price'), h('input.pricebox', {type: 'text', inputmode: 'decimal', value: text ?? fmt(price), onfocus: (e) => e.target.select(), oninput: (e) => { text = e.target.value; const v = parseMoney(text); if (v > 0) price = v; env.redraw(); }, onblur: () => { text = null; env.redraw(); }})),
+      h('div.kv.sm', null, h('span', {key: 'a'}, 'Would pay this'), h('b', {key: 'b'}, pct(p)), h('span', {key: 'c'}, gain == null ? 'Against its worth' : gain < 0 ? 'Lost on each one' : 'Profit each'), h('b', {key: 'd', class: gain != null && gain < 0 ? 'loss' : ''}, gain == null ? signed(over) : `${fmt(gain)} (${signed(over)})`)),
       curve(f, top),
       h('input', {type: 'range', min: Math.round(LO * 100), max: Math.round(HI * 100), step: 1, value: String(Math.round(clamp(price / f.base, LO, HI) * 100)), 'aria-label': 'Price against market', 'aria-valuetext': `${fmt(price)}, ${signed(over)} on market, ${pct(p)} buy`, style: {'--p': pct((clamp(price / f.base, LO, HI) - LO) / (HI - LO))}, oninput: (e) => { set(f.base * e.target.value / 100); env.audio.play('detent', {v: e.target.value / 180}); }}),
-      h('div.row.wrap', null, quick.map(([label, c]) => btn(label, () => set(c), {key: label, cls: 'small'})), h('span.grow'),
-        btn('To .25', () => set(roundTo(price, 'quarter')), {cls: 'small', title: 'Round to the nearest 25 cents'}), btn('To 1.00', () => set(roundTo(price, 'whole')), {cls: 'small'})),
-      f.costText && h('p.sm.mut', null, `Costs you ${f.costText}. Market price ${fmt(f.base)}.`),
-      h('div.hh-foot.pin', null, btn(`Sell at ${fmt(price)}`, save, {cls: 'go', snd: 'none'}), h('span.sm.mut.row', null, 'or press', h('span.key', null, 'Enter')))));
+      h('div.quick', null, quick.map(([label, c]) => btn(label, () => set(c), {key: label, cls: 'small'})), btn('To .25', () => set(roundTo(price, 'quarter')), {cls: 'small', title: 'Round to the nearest 25 cents'}), btn('To 1.00', () => set(roundTo(price, 'whole')), {cls: 'small'})),
+      btn(`Sell at ${fmt(price)}`, save, {cls: 'go', snd: 'none'}),
+      h('span.sm.mut', null, f.costText ? `Costs you ${f.costText}, market ${fmt(f.base)}` : `Worth ${fmt(f.base)}`), h('div', {style: {height: '2.2rem'}}, spark(f.hist.slice(-14))));
   }
-  return {open};
+  function key(e) {
+    if (!tgt) return false;
+    if (e.code === 'Escape') { tgt = null; env.redraw(); return true; }
+    if (e.code === 'Enter' && e.target?.classList?.contains('pricebox')) { commitText(e.target); save(); return true; }
+    return false;
+  }
+  return {set: set0, pane, key, get target() { return tgt; }};
 }
