@@ -277,6 +277,7 @@ export function createPlayer({canvas, state, sim, bus, world, ui, audio, setting
     if (['Tab', 'Space', 'AltLeft', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     down.add(e.code);
+    if (NAMES[e.code]) e.preventDefault();                           // a panel opened by this key must not receive the letter
     if (me.mode === 'place') {
       if (e.code === 'KeyR') { placing.rot = (placing.rot + (e.shiftKey ? 3 : 1)) & 3; audio.play('tick'); }
       else if (e.code === 'KeyE') confirmPlacing();

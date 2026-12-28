@@ -4,22 +4,18 @@ An original first-person card shop simulator. You run a card shop docked to a sp
 
 ## Originality
 
-Genre mechanics are fair to build. Expression is ours alone: names, creatures, card frames, furniture shapes, characters, layouts, text, icons, music and sounds are designed from scratch. No existing game, card game, film or brand is a visual or written source. No third-party assets; everything is generated in code. Fonts are the two open-licensed families in `package.json`.
+Genre mechanics are fair to build. Expression is ours alone: names, creatures, card frames, furniture shapes, characters, layouts, text, icons, music and sounds are designed from scratch. No existing game, card game, film or brand is a visual or written source. Creatures, cards, packs, sounds and writing are made in code by us; people and surface textures come from the free libraries named under Look. Fonts are the two open-licensed families in `package.json`.
 
-## Look
+## Look (second pass: replaces the first, softer look)
 
-Cosy retro-futurist station. Dark star field outside, warm rounded interior. Chunky bevelled shapes, flat saturated colour, soft light.
+Grounded and realistic. A real card shop that happens to be a rented unit on an orbital station: sealed concrete, dark painted walls, oak and black steel fixtures, glass cases with their own lighting, warm track spots over product, cool light from the concourse, night outside the windows. Slightly worn and lived in. No toy proportions, no puffy bevels, no pastel or candy colour, no cartoon characters. Colour comes from the products and the lighting; the room itself stays neutral.
 
-| Token | Hex | Use |
-|---|---|---|
-| ink | `#0d1b2a` | space, dark text, dark panels |
-| cream | `#f6efe2` | walls, light panels, light text |
-| tangerine | `#ff7a3d` | primary accent, player actions |
-| mint | `#58d6b0` | money up, success |
-| sun | `#ffc845` | rare, highlight, XP |
-| berry | `#d6336c` | warning, loss |
-
-Display type is Unbounded 700. Text is Red Hat Text 400/600 with `font-variant-numeric: tabular-nums` for figures. No emoji anywhere. Interface wording is short, plain and in sentence case.
+- Materials are physically based with real texture detail. Contact shadows and baked or cheap ambient occlusion everywhere; nothing floats.
+- People are realistic adults from the Microsoft Rocketbox library (MIT; keep its notice in `assets/LICENSES.md`). Everyday clothes, adults only, no uniforms of real services.
+- Textures may come from Poly Haven or ambientCG (both CC0). List every asset and its license in `assets/LICENSES.md`. Nothing with a real brand, logo or trademark.
+- The shop, its layout, fixtures, signs and brand are our own design. Do not reproduce the store, fixtures, characters or interface of any existing game.
+- Assets live in `assets/` next to `index.html` and load by relative URL with a real progress bar. First load under 25 MB in total. The game must still start, with simple stand-ins, if a file fails to load.
+- Interface: dark, flat, tight and quiet. Near-black panels, thin lines, small radii (4 px at most), white text, one amber accent `#e8a33d`, green `#5fb878` for money in, red `#d9534f` for money out. Condensed, businesslike type hierarchy. No bubbles, no thick coloured borders, no bouncing.
 
 ## Rules for every module
 

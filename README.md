@@ -2,7 +2,9 @@
 
 A first-person card shop simulator set on a space station. Order stock, fill shelves, set prices, run the checkout, rip booster packs and collect Driftlings, an original creature card game that only exists here.
 
-**Status: in development, not playable yet.**
+**Play it: https://willskiyt.github.io/holo-harbor/**
+
+You need a mouse and keyboard. Early build: the visuals are being redone in a more realistic style.
 
 ## Building
 

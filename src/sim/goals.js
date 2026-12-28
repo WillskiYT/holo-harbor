@@ -21,7 +21,7 @@ export function installGoals(S) {
     T('t_rip',    'Rip a booster pack', 'Look at some packs and press F.', stat('ripped')),
     T('t_show',   'Put a card up for sale', 'Use the card table at the back.', stat('shown')),
     T('t_close',  'Finish your first day', 'Close up, then read the report.', stat('days'), 1, {money: 1500}),
-    T('t_order',  'Order more stock', 'Orders are on the tablet.', stat('ordered'), 1, {money: 1000}),
+    T('t_order',  'Order more stock', 'Orders are on your slate.', stat('ordered'), 1, {money: 1000}),
     G('g_licence', 'Buy your first licence', stat('licences'), 1, {money: 2000, xp: 20}),
     G('g_hire',    'Hire someone', stat('hired'), 1, {money: 3000, xp: 40}),
     G('g_module',  'Dock a new module', stat('modules'), 1, {money: 4000, xp: 60}),

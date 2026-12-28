@@ -1,4 +1,4 @@
-// Builds the whole game into one file: index.html
+// Builds the whole game into one file: cardshop/index.html
 //   node build.mjs                      -> index.html
 //   node build.mjs --demo NAME OUTFILE  -> demo/NAME.js bundled into OUTFILE
 import {buildSync} from 'esbuild';

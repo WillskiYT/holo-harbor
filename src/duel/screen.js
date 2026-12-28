@@ -31,7 +31,7 @@ export function createDuelScreen({root, cards, audio, bus, settings, rng}) {
 
   function ringDiagram() {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
-    s.setAttribute('viewBox', '0 0 230 210'); s.setAttribute('class', 'ring'); s.setAttribute('role', 'img');
+    s.setAttribute('viewBox', '-50 0 330 210'); s.setAttribute('class', 'ring'); s.setAttribute('role', 'img');
     s.setAttribute('aria-label', `Each element beats the next: ${R.RING.map((e) => elementName[e]).join(', ')}, and round again`);
     const add = (t, at, text) => { const n = document.createElementNS(NS, t); for (const k in at) n.setAttribute(k, at[k]); if (text) n.textContent = text; s.append(n); return n; };
     const at = (i, r) => { const a = i * Math.PI / 3 - Math.PI / 2; return [115 + Math.cos(a) * r, 102 + Math.sin(a) * r]; };
@@ -39,7 +39,7 @@ export function createDuelScreen({root, cards, audio, bus, settings, rng}) {
       const [x1, y1] = at(i + 0.28, 70), [x2, y2] = at(i + 0.72, 70), a = Math.atan2(y2 - y1, x2 - x1);
       add('path', {d: `M${x1} ${y1}L${x2} ${y2}M${x2 - 8 * Math.cos(a - 0.6)} ${y2 - 8 * Math.sin(a - 0.6)}L${x2} ${y2}L${x2 - 8 * Math.cos(a + 0.6)} ${y2 - 8 * Math.sin(a + 0.6)}`, stroke: '#f6efe2', 'stroke-width': 2.5, fill: 'none', 'stroke-linecap': 'round'});
     }
-    R.RING.forEach((id, i) => { const [x, y] = at(i, 72); add('circle', {cx: x, cy: y, r: 14, fill: colour[id]}); add('text', {x, y: y + 29}, elementName[id]); });
+    R.RING.forEach((id, i) => { const [x, y] = at(i, 72); add('circle', {cx: x, cy: y, r: 14, fill: colour[id]}); const side = Math.round(Math.cos(i * Math.PI / 3 - Math.PI / 2) * 2); add('text', {x: x + side * 20, y: side ? y + 5 : i ? y + 30 : y - 20, style: `text-anchor:${side > 0 ? 'start' : side < 0 ? 'end' : 'middle'}`}, elementName[id]); });
     return s;
   }
 

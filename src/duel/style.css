@@ -27,12 +27,12 @@
 .duel .fuel{display:flex;gap:6px}
 .duel .fuel i{width:16px;height:16px;border-radius:50%;background:#21394f}
 .duel .fuel i.on{background:#ffc845}
-.duel .orbits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;padding:0 8vw;min-height:0;align-items:center}
-.duel .orbit{position:relative;height:100%;display:grid;grid-template-rows:1fr 1fr;justify-items:center;align-items:center;min-height:0}
+.duel .orbits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:2vw;padding:0 8vw;min-height:0;align-items:center}
+.duel .orbit{position:relative;height:100%;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);justify-items:center;align-items:center;min-height:0}
 .duel .orbit::before{content:"";position:absolute;inset:4% 6%;border:3px solid #21394f;border-radius:50%}
 .duel .orbit::after{content:"";position:absolute;top:50%;left:6%;right:6%;border-top:3px dotted #2d4a63}
 .duel .orbit.can::before{border-color:#ff7a3d}
-.duel .spot{position:relative;z-index:1;height:min(26vh,230px);aspect-ratio:5/7;background:none!important;border-radius:14px!important;padding:0!important}
+.duel .spot{position:relative;z-index:1;height:min(calc(100% - 26px),230px);aspect-ratio:5/7;background:none!important;border-radius:14px!important;padding:0!important}
 .duel .spot.empty{border:2px dashed #2d4a63}
 .duel .orbit.can .spot.mine.empty{border-color:#ff7a3d}
 .duel .spot .stat,.duel .handcard .stat{position:absolute;bottom:-10px;min-width:34px;padding:7px 6px;border-radius:12px;font:700 16px/1 Unbounded,sans-serif;text-align:center;color:#0d1b2a}

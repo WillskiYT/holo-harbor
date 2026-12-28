@@ -30,7 +30,7 @@ function startGame(state, slot, renderer) {
   const opening = new PackOpening({renderer, bus, settings});
   let player = null, busy = false, sinceSave = 0, over = false;
 
-  const save = (to = slot) => { state.rngState = rng.state; const ok = saveGame(state, to); if (to !== AUTOSAVE) bus.emit('save'); return ok; };
+  const save = (to = slot) => { state.rngState = rng.state; const ok = saveGame(state, to); if (ok && to !== AUTOSAVE) bus.emit('save'); return ok; };
   const refOf = (ref) => cards.cardInfo(ref.key);
 
   // Keep ripping from the same carton or shelf until it runs out or the player stops.
@@ -44,9 +44,10 @@ function startGame(state, slot, renderer) {
         const left = source.carton ? state.cartons.find((c) => c.uid === source.carton)?.qty ?? 0
           : state.furniture.find((f) => f.uid === source.furn)?.slots[source.slot]?.qty ?? 0;
         const next = await opening.open({...r, packsLeft: left});
-        if (next === 'all' && source.carton && left) {
-          const many = sim.ripCarton(source.carton, left);
-          if (many.ok) await opening.openMany(many); else ui.toast(many.reason, 'warn');
+        if (next === 'all' && left) {
+          let many = source.carton ? sim.ripCarton(source.carton, left) : {ok: true, productId: r.productId, packs: []};
+          if (!source.carton) for (let i = 0; i < left; i++) { const one = sim.ripFrom(source); if (!one.ok) break; many.packs.push(one); }
+          if (many.ok && many.packs.length) await opening.openMany(many); else ui.toast(many.reason || 'No packs left there', 'warn');
           break;
         }
         if (next !== 'next' || !left) break;
@@ -67,6 +68,8 @@ function startGame(state, slot, renderer) {
 
   const actions = {
     save, rip, startDuel,
+    leaveCounter: () => player.leaveCounter(),
+    resume: () => player.resume(),
     practiceDuel: () => away(() => duel.practice({state, sim})),
     editDeck: () => away(() => duel.editDeck({state, sim})),
     placeFurniture: (cartonUid) => player.startPlacing({cartonUid}),
