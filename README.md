@@ -15,7 +15,8 @@ You need a mouse and keyboard, and a browser with WebGL 2. The first load is abo
 | Move, sprint, jump, crouch | WASD or arrows, Shift, Space, Ctrl or C |
 | Pick up, place, stock, use | Left click, hold to keep stocking |
 | Take from a shelf, open a box, take change back | Right click, hold for up to 8 packs |
-| Open or close a box, put it down, throw it | R, Q, F |
+| Open or close a box, put it down | R, Q |
+| Throw a box | F, hold for a harder throw |
 | Rip a pack | E |
 | Furniture: move, turn, box up and sell | Q, R, C and C again |
 | Phone | Tab |
@@ -27,9 +28,15 @@ Crouch with C, or play in full screen: in a normal window the browser itself use
 
 ![The phone](docs/screenshots/phone.jpg)
 
+![Packs on the counter](docs/screenshots/counter.jpg)
+
+Boxes and the goods on the counter are real bodies: they tumble, stack and topple.
+
+![A thrown box meets a stack](docs/screenshots/boxes.jpg)
+
 ## Building B
 
-From rank 3 you can rent the unit to the right of the shop for $1,000: a stock room 4 metres wide and 12 long, with its own street door and a second door at the back of the wall behind your counter.
+From level 3 you can rent the unit to the right of the shop for $7,000: a stock room 4 metres wide and 12 long, with its own street door and a second door at the back of the wall behind your counter.
 
 ![Building B, right of the shop](docs/screenshots/building-b.jpg)
 
@@ -39,7 +46,7 @@ Up to four people can run one shop. Press Esc, choose Play with friends, make an
 
 ![Two friends at work in the shop](docs/screenshots/coop.jpg)
 
-The shop runs in the host's browser, so it is open while the host plays. Browsers are introduced by the free public PeerJS service, which can see players' internet addresses, as can the others in the shop. Some strict networks block this kind of connection.
+The shop runs in the host's browser, so it is open while the host plays. The link keeps working whenever that shop is open, until the host presses Stop. Browsers are introduced by the free public PeerJS service. When two networks refuse a direct connection, the game sends sealed messages through a free public message broker instead (shiftr.io, EMQX or HiveMQ), a little slower. These services can see players' internet addresses, as can the others in the shop, but not what is sent.
 
 ## Building
 
@@ -60,4 +67,4 @@ node test/e2e/coop.cjs OUTDIR
 
 The second command plays the built game in a real browser, and the third puts two browsers in one shop. Both need Playwright.
 
-`CONTRACT.md` describes how the parts fit together. The shop, names, creatures, cards, sound and writing are original to this project. The people come from the Microsoft Rocketbox library (MIT) and the surface textures are CC0; see `assets/LICENSES.md`.
+`CONTRACT.md` describes how the parts fit together. The shop, names, creatures, cards, sound and writing are original to this project. The people come from the Microsoft Rocketbox library (MIT), the surface textures are CC0, the night sky is made from NASA's Deep Star Maps, and boxes and counter goods move with cannon-es (MIT); see `assets/LICENSES.md`.
