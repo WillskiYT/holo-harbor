@@ -8,9 +8,28 @@ A first-person card shop simulator set on a gravity ring orbiting a ringed plane
 
 You need a mouse and keyboard, and a browser with WebGL 2. The first load is about 13 MB. If it runs slowly, lower the graphics quality under Esc, Settings.
 
+## Controls
+
+| | |
+|---|---|
+| Move, sprint, jump, crouch | WASD or arrows, Shift, Space, Ctrl or C |
+| Pick up, place, stock, use | Left click, hold to keep stocking |
+| Take from a shelf, open a box, take change back | Right click, hold for up to 8 packs |
+| Open or close a box, put it down, throw it | R, Q, F |
+| Rip a pack | E |
+| Furniture: move, turn, box up and sell | Q, R, C and C again |
+| Phone | Tab |
+| Card album | R; A and D turn a page, Q and E ten |
+| Checkout: next step, complete the sale | Space |
+| Menu, full screen | Esc, Alt+Enter |
+
+Crouch with C, or play in full screen: in a normal window the browser itself uses Ctrl+W to close the tab. The game asks first.
+
+![The phone](docs/screenshots/phone.jpg)
+
 ## Playing with friends
 
-Up to four people can run one shop. Press Esc, choose Play with friends, make an invite link and send it. Everyone shares the money and the stock, and everyone rips packs into their own binder. The host decides per friend who may spend money, change prices or move furniture.
+Up to four people can run one shop. Press Esc, choose Play with friends, make an invite link and send it. Everyone shares the money and the stock, and everyone rips packs into their own album. The host decides per friend who may spend money, change prices or move furniture.
 
 ![Two friends at work in the shop](docs/screenshots/coop.jpg)
 
