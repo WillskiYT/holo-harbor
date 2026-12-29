@@ -27,6 +27,12 @@ Crouch with C, or play in full screen: in a normal window the browser itself use
 
 ![The phone](docs/screenshots/phone.jpg)
 
+## Building B
+
+From rank 3 you can rent the unit to the right of the shop for $1,000: a stock room 4 metres wide and 12 long, with its own street door and a second door at the back of the wall behind your counter.
+
+![Building B, right of the shop](docs/screenshots/building-b.jpg)
+
 ## Playing with friends
 
 Up to four people can run one shop. Press Esc, choose Play with friends, make an invite link and send it. Everyone shares the money and the stock, and everyone rips packs into their own album. The host decides per friend who may spend money, change prices or move furniture.
